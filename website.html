@@ -1,0 +1,745 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>HexHoot</title>
+    <link rel="icon" type="image/png" href="https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEjIwdZmBGY7zOuFBIBzu6QuQDo6QF81YMRNx1SEyd263_qHli8CHTg6WJRO91LMsh79l8PA_GYn2O1Yhb3SbsBVxVlQ23IbcwZoetmqh5sGRUJFtio0sJrghtqyEWfxgLJMQHZ3AVPmD-J6/s366/favicon.png">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP&display=swap" rel="stylesheet">
+    <style>
+        /* Reset some basic styles */
+        body,
+        html {
+            margin: 0;
+            padding: 0;
+            font-family: sans-serif;
+            scroll-behavior: smooth;
+        }
+        body {
+            font-family: 'Noto Sans JP', sans-serif;
+            background: #000000;
+            color: #aaaaaa;
+        }
+        #logo, h1, h2, h3 {
+            color: #ffffff;
+            text-align: left;
+        }
+        strong {
+            color: #ffffff;
+        }
+
+        /* Layout */
+        .container {
+            display: flex;
+            flex-direction: row;
+        }
+
+        nav {
+            width: 250px;
+            background: #000000;
+            padding: 20px;
+            overflow-y: auto;
+            position: sticky;
+            top: 0;
+            height: 100vh;
+            transition: transform 0.3s ease;
+        }
+
+        main {
+            flex: 1;
+            padding: 20px 240px 20px 80px;
+            text-align: justify;
+        }
+
+        /* Logo and links */
+        #logo .icon {
+            width: 3em;
+            height: 3em;
+            display: inline-block;
+            vertical-align: middle;
+        }
+        #logo .text {
+            font-size: 2em;
+            display: inline-block;
+            vertical-align: middle;
+            font-weight: bold;
+        }
+        #logo .version {
+            font-size: 0.75em;
+            display: inline-block;
+            vertical-align: bottom;
+        }
+        .links {
+            margin-left: auto;
+        }
+
+
+        /* Sidebar toggle for small screens */
+        .hamburger {
+            display: none;
+            position: fixed;
+            top: 15px;
+            left: 15px;
+            z-index: 1000;
+            font-size: 24px;
+            cursor: pointer;
+            border: 1px solid #ccc;
+            padding: 5px 10px;
+            border-radius: 4px;
+        }
+
+        @media (max-width: 768px) {
+            nav {
+                position: fixed;
+                top: 0;
+                left: 0;
+                transform: translateX(-100%);
+                z-index: 999;
+                height: 100%;
+            }
+
+            nav.active {
+                transform: translateX(0);
+            }
+
+            .hamburger {
+                display: block;
+            }
+
+            .container {
+                flex-direction: column;
+            }
+
+            main {
+                padding: 80px 20px;
+            }
+        }
+
+        a {
+            text-decoration: none;
+            color: #aaaaaa;
+        }
+
+        a:hover {
+            text-decoration: underline;
+            color: #ffffff;
+        }
+
+        nav ol {
+            list-style-type: none;
+            margin-left: 0;
+            padding-left: 0;
+        }
+        nav ol li {
+            padding: 0.5rem 0;
+        }
+        nav ol ol li {
+            margin-left: 2rem;
+        }
+
+        /* Status notice */
+        .notice {
+            border-left: 3px solid #ffffff;
+            padding: 0.25rem 1rem;
+            background: #111111;
+        }
+        code {
+            color: #ffffff;
+            background: #1a1a1a;
+            padding: 0.1em 0.3em;
+            border-radius: 3px;
+        }
+
+        /* Screenshots */
+        .screenshot {
+            margin: 2rem 0;
+            text-align: center;
+        }
+        .screenshot img {
+            max-width: 100%;
+            border: 1px solid #333333;
+            border-radius: 6px;
+        }
+        .screenshot figcaption {
+            font-size: 0.85em;
+            margin-top: 0.5rem;
+        }
+        .gallery {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 1.5rem;
+        }
+        .gallery .screenshot {
+            margin: 1rem 0;
+        }
+
+        /* Tables */
+        table {
+            border-collapse: collapse;
+            width: 100%;
+            margin: 1.5rem 0;
+            text-align: left;
+        }
+        th, td {
+            border-bottom: 1px solid #333333;
+            padding: 0.5rem 0.75rem;
+            vertical-align: top;
+        }
+        th {
+            color: #ffffff;
+        }
+        td:first-child {
+            color: #ffffff;
+            white-space: nowrap;
+        }
+
+        #social {
+			position: fixed;
+			right: 0.5rem;
+			bottom: 0.5rem;
+			user-select: none;
+		}
+        #social a {
+            margin-left: 0.25rem;
+        }
+		#social img {
+			width: 2rem;
+		}
+    </style>
+</head>
+<body>
+    <div class="hamburger">&#9776;</div>
+
+    <div class="container">
+        <nav id="sidebar">
+            <h2>Table of Contents</h2>
+            <ol>
+                <li><a href="#introduction">Introduction &amp; Motivation</a></li>
+                <li><a href="#status">Status of HexHoot 2.0</a></li>
+                <li><a href="#how-it-works">How It Works</a></li>
+                <li><a href="#architecture">Architecture &amp; Technical Design</a>
+                    <ol>
+                        <li><a href="#arch-identity">Identity from a Name and Password</a></li>
+                        <li><a href="#arch-crypto">Post-Quantum Hybrid Cryptography</a></li>
+                        <li><a href="#arch-network">Peer-to-Peer, Serverless Delivery</a></li>
+                        <li><a href="#arch-storage">Local, Encrypted Storage</a></li>
+                        <li><a href="#arch-app">Application Hardening</a></li>
+                        <li><a href="#arch-api">APIs &amp; Third-Party Integration</a></li>
+                    </ol>
+                </li>
+                <li><a href="#hive">The Hive: The New Interface</a></li>
+                <li><a href="#testing">Testing</a></li>
+                <li><a href="#use-cases">Use Cases &amp; Resilience Scenarios</a></li>
+                <li><a href="#challenges">Limitations &amp; Open Problems</a></li>
+                <li><a href="#roadmap">Roadmap &amp; Recent Updates</a></li>
+                <li><a href="#landscape">Competitive Landscape &amp; Positioning</a></li>
+                <li><a href="#conclusions">Conclusions &amp; Next Steps</a></li>
+            </ol>
+        </nav>
+
+        <main>
+            <header>
+                <div class="container">
+                    <div id="logo">
+                        <div class="icon">
+                            <svg xmlns:osb="http://www.openswatchbook.org/uri/2009/osb" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:svg="http://www.w3.org/2000/svg" xmlns="http://www.w3.org/2000/svg" xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" width="100%" height="100%" viewBox="0 0 101.689 103.249" version="1.1" id="svg8" inkscape:version="1.0.2 (e86c870879, 2021-01-15)" sodipodi:docname="logoWhite.svg">
+                                <defs id="defs2">
+                                    <linearGradient id="linearGradient2759" osb:paint="solid">
+                                        <stop style="stop-color:#000;stop-opacity:1" offset="0" id="stop2757"></stop>
+                                    </linearGradient>
+                                </defs>
+                                <sodipodi:namedview id="base" pagecolor="#000000" bordercolor="#666666" borderopacity="1.0" inkscape:pageopacity="0" inkscape:pageshadow="2" inkscape:zoom="0.7" inkscape:cx="253.45454" inkscape:cy="222.95799" inkscape:document-units="mm" inkscape:current-layer="layer1" inkscape:document-rotation="0" showgrid="false" inkscape:window-width="1366" inkscape:window-height="684" inkscape:window-x="0" inkscape:window-y="27" inkscape:window-maximized="1" showborder="true"></sodipodi:namedview>
+                                <metadata id="metadata5">
+                                    <rdf:rdf>
+                                        <cc:work rdf:about="">
+                                            <dc:format>image/svg+xml</dc:format>
+                                            <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"></dc:type>
+                                            <dc:title></dc:title>
+                                        </cc:work>
+                                    </rdf:rdf>
+                                </metadata>
+                                <g inkscape:label="Layer 1" inkscape:groupmode="layer" id="layer1">
+                                    <path id="path2805" style="fill:none;fill-rule:evenodd;stroke:#fff;stroke-width:2.5;stroke-miterlimit:4;stroke-dasharray:none;stroke-opacity:1" d="m 76.617383,33.510491 h -3.204081 l -1.60204,-2.774815 1.602041,-2.774815 h 3.20408 l 1.60204,2.774815 z m -48.341762,-8.19e-4 h -3.20424 l -1.60212,-2.774672 1.60212,-2.774672 h 3.204241 l 1.60212,2.774673 z M 99.18691,72.5122 50.84478,100.36359 2.5026501,72.5122 2.5026511,44.660795 50.84478,72.5122 99.18691,44.660795 Z M 2.5019531,44.660156 V 72.511719 L 50.845703,100.36328 99.1875,72.511719 V 44.660156 L 50.845703,72.511719 Z M 99.186358,44.660805 75.0155,58.586506 50.84464,44.660805 50.844641,16.809399 75.0155,2.883697 99.186358,16.809399 Z m -48.341579,-7e-6 L 26.673715,58.586493 2.5026505,44.660798 2.5026508,16.809404 26.673716,2.8837085 50.844779,16.809405 Z"></path>
+                                </g>
+                            </svg>
+                        </div>
+                        <div class="text">HexHoot</div>
+                        <div class="version">2.0</div>
+                    </div>
+                    <div class="links">
+                        <a href="https://github.com/zenineasa/HexHoot" target="_blank">Source</a>
+                        |
+                        <a href="https://github.com/zenineasa/HexHoot/releases/latest" target="_blank">Download</a>
+                        |
+                        <a href="http://blog.hexhoot.com" target="_blank">Blog</a>
+                    </div>
+                </div>
+
+
+                <!-- <h1>HexHoot: A Decentralized, Privacy-Respecting Communication Platform</h1> -->
+                <h2>Abstract</h2>
+                <p>
+                    HexHoot is an open-source, peer-to-peer messenger with no central servers. Your account is a key
+                    pair derived on your own computer from your name and password. Contacts find each other over a
+                    distributed hash table (DHT) on the internet, or directly on the local network. Messages are
+                    end-to-end encrypted with post-quantum hybrid cryptography: every key exchange combines classical
+                    elliptic-curve cryptography (P-521) with ML-KEM-1024, so a conversation stays secret as long as
+                    either one holds. All data stays on the users' devices, encrypted at rest. The core vision is to
+                    restore user sovereignty over data and to build infrastructure for resilient communication, even
+                    under network disruption or censorship.
+                </p>
+            </header>
+
+            <section id="introduction">
+                <h2>Introduction &amp; Motivation</h2>
+                <h3>Problem Statement</h3>
+                <p>
+                    Many modern communication platforms rely on centralized infrastructure, which creates privacy,
+                    censorship, transparency and vendor-lock-in concerns. Central servers can be single points of
+                    failure, targets for surveillance, or places where user data is harvested or misused.
+                </p>
+                <p>
+                    Much of the earlier software that enabled peer-to-peer communication still relied on a central
+                    server to authenticate users, not by choice, but because that was the only practical way. HexHoot
+                    does without one. Your identity is a key pair that only your name and password can recreate, your
+                    address is a fingerprint of it, and every conversation starts with a handshake in which both sides
+                    prove they hold their keys. Nobody needs to vouch for anyone.
+                </p>
+                <h3>Vision &amp; Principles</h3>
+                <p>
+                    HexHoot operates on principles of decentralization, transparency and user data sovereignty. It
+                    aims to provide authenticated, encrypted communication without central authorities, keeping data
+                    local to users' devices, and it is open-source software under the AGPL-3.0.
+                </p>
+            </section>
+
+            <section id="status">
+                <h2>Status of HexHoot 2.0</h2>
+                <div class="notice">
+                    <p>
+                        <strong>HexHoot 2.0 is out: a ground-up rebuild of the cryptography, the protocol and the interface.</strong>
+                        Installers for macOS, Windows and Linux are on the
+                        <a href="https://github.com/zenineasa/HexHoot/releases/latest" target="_blank">releases page</a>.
+                    </p>
+                    <p>
+                        Its protocol and implementation have not yet been reviewed by an independent cryptographer, so
+                        please treat it as experimental and don't rely on it for sensitive conversations until that
+                        review is done. Version 2 cannot talk to version 1, which has serious known flaws and is no
+                        longer supported.
+                    </p>
+                </div>
+                <figure class="screenshot">
+                    <img src="https://raw.githubusercontent.com/zenineasa/HexHoot/main/docs/screenshots/chat.png"
+                        alt="A conversation in HexHoot 2.0: the hive of friends on the left, the chat with a verified friend on the right">
+                    <figcaption>HexHoot 2.0: the hive of friends on the left, a conversation with a verified friend on the right.</figcaption>
+                </figure>
+            </section>
+
+            <section id="how-it-works">
+                <h2>How It Works</h2>
+                <ul>
+                    <li>
+                        <strong>Your account is your name and password.</strong> Signing in for the first time derives
+                        your keys from them, which takes a few seconds on purpose: it makes guessing passwords very
+                        slow. The password needs at least 16 characters. After that, your operating system's keychain
+                        keeps you signed in, and now and then HexHoot offers a quick, optional check that you still
+                        remember your password. There is no server, so a forgotten password cannot be recovered.
+                    </li>
+                    <li>
+                        <strong>Your address</strong> starts with <code>hh21</code> and is 62 characters long. Share it
+                        with friends. Its checksum catches every typo of up to four characters. A friend request waits
+                        until the other person accepts it, and nothing about you is sent until they do.
+                    </li>
+                    <li>
+                        <strong>Safety numbers.</strong> Each contact's profile shows an 80-digit number. If you and
+                        your friend see the same number, for example when you compare it in person or on a call, your
+                        messages go only to each other, and you can mark the contact as verified.
+                    </li>
+                    <li>
+                        <strong>Two ways to connect.</strong> Over the internet through Hyperswarm's DHT, and on the
+                        local network directly. Both carry only encrypted data.
+                    </li>
+                    <li>
+                        <strong>Messages wait until they are delivered.</strong> If your friend is offline, messages
+                        stay on your computer and go out as soon as they come back online. There is no server that holds
+                        them in the meantime, so both of you need to be online at the same time at some point.
+                    </li>
+                    <li>
+                        <strong>Backups.</strong> You can save your contacts and chat history as an encrypted
+                        <code>.hexhoot2</code> file, protected by a passphrase you choose.
+                    </li>
+                </ul>
+                <div class="gallery">
+                    <figure class="screenshot">
+                        <img src="https://raw.githubusercontent.com/zenineasa/HexHoot/main/docs/screenshots/welcome.png"
+                            alt="The welcome screen: a name and a password are the whole account">
+                        <figcaption>Getting started: a name and a password are the whole account.</figcaption>
+                    </figure>
+                    <figure class="screenshot">
+                        <img src="https://raw.githubusercontent.com/zenineasa/HexHoot/main/docs/screenshots/contact.png"
+                            alt="The contact panel with an 80-digit safety number, marked verified">
+                        <figcaption>A contact's 80-digit safety number, marked verified.</figcaption>
+                    </figure>
+                </div>
+            </section>
+
+            <section id="architecture">
+                <h2>Architecture &amp; Technical Design</h2>
+
+                <h3 id="arch-identity">Identity from a Name and Password</h3>
+                <p>
+                    Earlier versions of HexHoot described their login as zero-knowledge-proof based. Version 2 replaces
+                    that description with exactly what the software does. The name and password are stretched with
+                    scrypt (N = 2<sup>20</sup>, about 1 GiB of memory per guess, salted per name) into a seed, from
+                    which a hybrid identity is derived: an ECDSA P-521 key and an ML-DSA-87 (post-quantum) key, bound
+                    together in a self-signed bundle. The address is a Bech32m-encoded fingerprint of that bundle.
+                    Because the same name and password always produce the same keys, signing in on a fresh computer
+                    restores the account, with no server involved.
+                </p>
+
+                <h3 id="arch-crypto">Post-Quantum Hybrid Cryptography</h3>
+                <p>
+                    Every conversation starts with a SIGMA-I handshake in which both sides sign with both of their
+                    identity keys, and both signatures must verify. The session then runs a Double Ratchet that
+                    performs a fresh hybrid P-521 + ML-KEM-1024 exchange in every turn, which gives forward secrecy
+                    (past messages stay safe after a compromise) and post-compromise security (future messages become
+                    safe again once an attacker loses access).
+                </p>
+                <table>
+                    <thead>
+                        <tr><th>What</th><th>How</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr><td>Key exchange</td><td>ECDH P-521 together with ML-KEM-1024: a message stays secret as long as either one holds</td></tr>
+                        <tr><td>Signatures</td><td>ECDSA P-521 together with ML-DSA-87, and both must verify</td></tr>
+                        <tr><td>Sessions</td><td>A SIGMA-I handshake, then a Double Ratchet with a fresh ML-KEM-1024 exchange in every turn</td></tr>
+                        <tr><td>Encryption</td><td>AES-256-GCM, with a new key for every message, and padding that hides exact message lengths</td></tr>
+                        <tr><td>Hashing &amp; derivation</td><td>SHA-512, HKDF-SHA-512, HMAC-SHA-512, scrypt</td></tr>
+                        <tr><td>On your computer</td><td>Everything is encrypted under a key that the operating system's keychain protects</td></tr>
+                        <tr><td>Libraries</td><td>Only the cryptography built into Electron; no third-party crypto library</td></tr>
+                    </tbody>
+                </table>
+                <p>
+                    The strongest standardized option was chosen for every primitive, and all of them come from the
+                    cryptography already built into Electron and Node.js, so HexHoot adds no third-party cryptographic
+                    code to trust.
+                </p>
+
+                <h3 id="arch-network">Peer-to-Peer, Serverless Delivery</h3>
+                <p>
+                    HexHoot uses no servers of its own. Peers find each other through Hyperswarm's DHT on the
+                    internet, or through a local-network carrier that works even when the wider internet is
+                    unavailable. On the wire, envelopes carry no names, addresses or keys, and messages carry
+                    random-looking session tags.
+                </p>
+                <p>
+                    Every message stays in an outbox until the recipient's device confirms it with a receipt. Resends
+                    back off from 3 to 60 seconds, and whatever is waiting is sent at once when a peer reappears on
+                    either carrier. Ratchet state is saved before a message is sent, so a crash or restart never loses
+                    or repeats a key.
+                </p>
+
+                <h3 id="arch-storage">Local, Encrypted Storage</h3>
+                <p>
+                    Contacts, messages and keys are stored only on the user's device, in a database encrypted record by
+                    record with AES-256-GCM under a vault key that the operating system's keychain protects. Backups are
+                    encrypted <code>.hexhoot2</code> files sealed with scrypt and AES-256-GCM under a passphrase the
+                    user chooses; they never include session state.
+                </p>
+
+                <h3 id="arch-app">Application Hardening</h3>
+                <p>
+                    Networking, storage and cryptography run in a separate background process (Core). The window you
+                    see is sandboxed with context isolation, has no access to Node.js, and runs under a strict content
+                    security policy without <code>eval</code>. What a peer sends is always shown as plain text, never as
+                    markup, and links open in the browser only after a dialog shows where they lead. The toolchain was
+                    upgraded to a current Electron release, and packaged builds have Electron's security fuses set.
+                </p>
+
+                <h3 id="arch-api">APIs &amp; Third-Party Integration (Open Challenges)</h3>
+                <p>
+                    Allowing third-party apps or plugins to integrate with a local, privacy-first client is
+                    difficult. Plugins could attempt to access stored data. Approaches such as sandboxing,
+                    capability-based permissions, or audited open-source add-ons are discussed, but a practical,
+                    scalable API model remains an open research problem.
+                </p>
+            </section>
+
+            <section id="hive">
+                <h2>The Hive: The New Interface</h2>
+                <p>
+                    Version 2 comes with a completely redesigned interface called <strong>The Hive</strong>. Your
+                    contacts form a honeycomb, each conversation is a chain whose hexagons fill in as messages are
+                    delivered, and the header shows how you are connected.
+                </p>
+                <figure class="screenshot">
+                    <img src="https://raw.githubusercontent.com/zenineasa/HexHoot/main/docs/screenshots/hive.png"
+                        alt="Home, with six friends in the hive and the latest messages">
+                    <figcaption>Home: your friends in the hive, with the latest messages.</figcaption>
+                </figure>
+                <ul>
+                    <li><strong>Night and day themes</strong>, or follow the computer's setting, with bundled fonts so
+                        nothing is fetched from the internet.</li>
+                    <li><strong>Delivery you can see:</strong> delivery marks on every message, a "Don't send" option
+                        for messages still waiting, and how each friend was last heard from (local network or
+                        internet).</li>
+                    <li><strong>Friend requests</strong> that can be accepted, declined or withdrawn, and contacts that
+                        can be removed or blocked. Blocked addresses cannot even complete a handshake.</li>
+                    <li><strong>Comfortable reading:</strong> long messages folded behind "Show all", emoji-only
+                        messages shown large, a "new messages" jump while reading further up, a list view for big
+                        hives, keyboard navigation, desktop notifications and a narrow-window layout.</li>
+                    <li><strong>Settings</strong> for profile, security, backup, appearance, language and blocked
+                        contacts, with the interface available in five languages.</li>
+                    <li><strong>Accessibility:</strong> every screen is checked automatically in both themes for WCAG AA
+                        contrast and for named controls, and messages are read out clearly by screen readers.</li>
+                </ul>
+            </section>
+
+            <section id="testing">
+                <h2>Testing</h2>
+                <p>
+                    Because there is no server to observe, HexHoot is tested by running several real copies of the app
+                    against each other. The test suite covers the cryptography (including known-answer tests), the
+                    protocol, Core, and end-to-end scenarios in which multiple instances befriend each other and
+                    exchange messages over both the DHT and the local network, with dropped and reordered packets,
+                    restarts, three peers at once, and the same account in a fresh profile. An adversarial "evil peer"
+                    sends replays, tampered and malformed frames to check that none of them are accepted. These tests
+                    already found and fixed several real bugs before release. Packaged installers for macOS, Windows
+                    and Linux are smoke-tested on every release tag.
+                </p>
+            </section>
+
+            <section id="use-cases">
+                <h2>Use Cases &amp; Resilience Scenarios</h2>
+
+                <h3>Private, Secure Communication</h3>
+                <p>
+                    HexHoot's main use case is private chat and messaging for users requiring strong confidentiality,
+                    authenticity and control of their data, suitable for privacy-conscious individuals and sensitive
+                    organizations, and designed to stay confidential even against future quantum computers.
+                </p>
+
+                <h3>Communication During Internet Disruptions</h3>
+                <p>
+                    The platform is valuable in scenarios of network outages, censorship or natural disasters where
+                    centralized services fail. The local-network carrier allows continued communication inside a
+                    constrained area with no internet connection at all.
+                </p>
+
+                <h3>Intranets &amp; Local Community Networks</h3>
+                <p>
+                    In closed networks (campus, office, community network), HexHoot can reduce dependence on
+                    third-party SaaS and provide a privately controlled communication layer.
+                </p>
+            </section>
+
+            <section id="challenges">
+                <h2>Limitations &amp; Open Problems</h2>
+                <p>
+                    HexHoot is open about what it does <em>not</em> protect against. These are known and accepted for
+                    2.0:
+                </p>
+                <ul>
+                    <li>
+                        <strong>Weak or forgotten passwords:</strong> Because the identity is derived from the name and
+                        password, anyone who knows your name can try guesses offline. Each guess is deliberately
+                        expensive and a 16-character password is out of reach of brute force, but a well-known phrase can
+                        still be guessed. A forgotten password cannot be recovered.
+                    </li>
+                    <li>
+                        <strong>Offline &amp; asynchronous messaging:</strong> Without servers, both people must be
+                        online at the same time at some point for a message to be delivered. Opt-in relays would
+                        help, but they add new trust assumptions.
+                    </li>
+                    <li>
+                        <strong>Online presence and IP addresses:</strong> Someone who knows your address can find your
+                        computer on the DHT while you are online and learn its IP address.
+                    </li>
+                    <li>
+                        <strong>One device at a time:</strong> Signing in on another computer moves the account rather
+                        than copying it. Secure multi-device sync is still open.
+                    </li>
+                    <li>
+                        <strong>Deniability:</strong> The handshake is signed, so a contact could prove to others that
+                        you talked to them.
+                    </li>
+                    <li>
+                        <strong>A compromised computer:</strong> The keychain protects data at rest, not a running,
+                        unlocked session.
+                    </li>
+                    <li>
+                        <strong>API security:</strong> Preventing third-party code from exfiltrating user data demands
+                        careful sandboxing or capability-based permission models.
+                    </li>
+                    <li>
+                        <strong>Usability &amp; adoption:</strong> Onboarding, trust establishment and the network
+                        effect remain the key adoption hurdles.
+                    </li>
+                </ul>
+            </section>
+
+            <section id="roadmap">
+                <h2>Roadmap &amp; Recent Updates</h2>
+                <p>
+                    The project is open source on <a href="https://github.com/zenineasa/HexHoot" target="_blank">GitHub</a>,
+                    where the design documents, decisions and a detailed development log are published alongside the
+                    code. HexHoot 2.0 was built in phases:
+                </p>
+                <ul>
+                    <li><strong>Done: hardening and toolchain.</strong> A review of version 1's cryptography, a modern
+                        Electron, a locked-down window, and networking and storage moved into a separate Core
+                        process.</li>
+                    <li><strong>Done: post-quantum cryptography.</strong> Hybrid identity keys, Bech32m addresses, the
+                        SIGMA-I handshake, the Double Ratchet with ML-KEM-1024 in every turn, the encrypted keyring and
+                        encrypted backups.</li>
+                    <li><strong>Done: wire protocol v2.</strong> Envelopes without identities, receipts and resends,
+                        and the DHT and local-network carriers.</li>
+                    <li><strong>Done: The Hive interface</strong>, with themes, five languages and automated
+                        accessibility checks.</li>
+                    <li><strong>Done: testing and packaging.</strong> Multi-instance end-to-end and adversarial tests,
+                        and installers for macOS (DMG), Windows (installer and portable zip) and Linux (AppImage and
+                        .deb).</li>
+                    <li><strong>Released: HexHoot 2.0.0</strong>, on 27 November 2026.</li>
+                    <li><strong>Next: independent cryptographic review.</strong> An external review package lists the
+                        specifications, the code, the tests and the questions we most want answered.</li>
+                </ul>
+                <p>
+                    Security researchers are welcome: please report vulnerabilities privately through the repository's
+                    <strong>Security</strong> tab on GitHub.
+                </p>
+            </section>
+
+            <section id="landscape">
+                <h2>Competitive Landscape &amp; Positioning</h2>
+                <p>
+                    HexHoot sits among secure messaging and decentralized systems. Compared to Signal and WhatsApp, it
+                    avoids central servers and phone numbers. Compared to Matrix, it avoids federation servers.
+                    Compared to Briar, Session or Tox, HexHoot emphasizes accounts that are nothing more than a name and
+                    a password, post-quantum hybrid encryption in every ratchet turn, and a strictly local-first design.
+                </p>
+                <p>
+                    Strengths include strong decentralization, conservative cryptographic choices and resilience.
+                    Key weaknesses are maturity (the external review is still pending), delivery that needs both people
+                    online, and achieving network effects.
+                </p>
+            </section>
+
+            <section id="conclusions">
+                <h2>Conclusions &amp; Next Steps</h2>
+
+                <h3>Summary</h3>
+                <p>
+                    HexHoot proposes a practical, privacy-first path for communication grounded in peer-to-peer
+                    networking and strong cryptography. With version 2, its identity, encryption, storage and
+                    interface have been rebuilt from the ground up around post-quantum hybrid cryptography and a
+                    friendlier, accessible design, while keeping its commitment to local data ownership and to working
+                    in disconnected environments.
+                </p>
+
+                <h3>Further Work</h3>
+                <ol>
+                    <li>
+                        <strong>Security review:</strong> Complete the independent cryptographic review of HexHoot 2.0.
+                    </li>
+                    <li>
+                        <strong>Asynchronous delivery:</strong> Design opt-in relays or hybrid models that let messages
+                        reach offline friends while minimizing new trust surfaces.
+                    </li>
+                    <li>
+                        <strong>Multiple devices:</strong> Secure peer-to-peer sync, so one account can be used on more
+                        than one computer at once.
+                    </li>
+                    <li>
+                        <strong>Metadata protection:</strong> Reduce what the DHT reveals about presence and IP addresses.
+                    </li>
+                    <li>
+                        <strong>API sandboxing:</strong> Explore capability-based permissions or sandboxed WASM modules
+                        for safe third-party extensions.
+                    </li>
+                    <li>
+                        <strong>Community &amp; adoption:</strong> Mobile clients, and outreach to privacy- and
+                        resilience-focused communities.
+                    </li>
+                </ol>
+            </section>
+            <section id="copyright">
+                Copyright &copy; 2021-2026 Zenin Easa Panthakkalakath
+            </section>
+        </main>
+    </div>
+    <div id="social">
+		<!--a href="http://www.facebook.com/hexhoot" target="_blank"><img src="https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEgtuPaz3cNN5s1b3OuGhOi-WMmd3Ju3moFATTWxfC5-YPM3ODa_Z5m9wDiISbqnszJ86KiLlspJCfLpjvozA3gW0Xn7-UC8xh7zeXLaFNUcNcJ4zhLxz43X69dT0UpoOex3Toyfi_mcFPKf/" /></a-->
+		<!--a href="http://www.instagram.com/hexhoot" target="_blank"><img src="https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEhv9AWigwADJ0XnRYTQJwwrW1W5eHTZxfRdiQq8aAOQ5Kxzh3e3AgN_mi3OBDuhkKLxrqB9sMYx2qwAgB8Z3-aSvoULsSjZJ95BcwM-4xVgBu_Et448nNkmNRk37FE2chmoLwcYP3OrLd6F/" /></a-->
+		<!--a href="http://www.twitter.com/hexhoot" target="_blank"><img src="https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEhmxWtIePm9ecv6-VHN-Ff8HYafJouCevxYRtiFtWlqsCKSpMKjIxQV5RA_H35babuM756CFKInm38vq1lHp4F4hGF0U_qLKQQBVF_h-gj3kFceA5MFopAe54J5zn_YKylvwn6msjtSqaT5/" /></a-->
+		<!--a href="http://www.reddit.com/r/hexhoot" target="_blank"><img src="https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEiBymZL2V6R-9g_je3X0Ogrwz-UpOjE3snG6g-2WBYLiHeXMkCaFybrGBId0EPwiuLmorUyoitth9Gc5o7wWgfRybp1ROBqikBk_Iu-1qzoKz_-5yC4ajopga6r8tH-0SuOV78G_rYOr_hvZE3oNdcFCbnQA6thM_upQN8twnbZ7UeOrU5qDDBQCUBvEg/s320/Reddit.png" /></a-->
+		<!-- <a href="http://blog.hexhoot.com" target="_blank"><img src="https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEjHdZJ6rzhuMiPt0lCLQXZ7Q8GX9rWSRneBDNjz4hKmzW-wwb2f36PwNY9d65dYMUHrWQlFAZqD6isbbmHMlptvPFhNEilh3DjBVewiJrMnqhV8NhfEcHhbkuOkwj9KhUWzXTGPayk6yBq86RhTZ7sHN-DDsvG4pMRXBu_JtLyO41NcVIVBUac0BHfbCQ/s320/Blogger.png" /></a> -->
+      	<a href="https://www.youtube.com/@hexhoot?sub_confirmation=1" target="_blank"><img src="https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEhXxGcOd6_OYgVGPwoC7ZIBt_ML8UcmIVluyHe-kCVoaSZyKmAI7vLM8tdAR0VwgkWiTW_58ANnMbFue1KvHjTcON2H32nHJdDIbqZyh2-Z86jSOSs82pmBw2ADPyBvvE7ZiO6GxECHXwm2/" /></a>
+		<a href="http://www.linkedin.com/company/hexhoot" target="_blank"><img src="https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEjE3YxsDyRtLNju6xfbhvrY2aZ8pVFCVOIooEVB52dqaePiHCFOrKx6Dn4QEs4XuxSUUq-HBEFcR4Tx2eSWt8hee0G7YwzKzlzsvrMPuoQ6BteJ4dmJnIw58SSIE5RT7ec8mJu7HYrj63v8/" /></a>
+		<a href="http://github.com/zenineasa/hexhoot" target="_blank"><img src="https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEiIkyvpWmRW-mmk4dlyqYX_d5VrQykaJHN6Q-ZS9NZElhzn33-cdaOrE1bk2JwB2eyVTn91dszKvMQDAF9Ht8pKUb23WtBL6UY9dy-oTymveE5tnT0Sc0HGlglYQxyw3Vd5lhy0tjkBqz6TiiVAIWPknUZ6oAqpY95NZj-64nI3WfqjfK6ypAv_t4Zh7g/s320/GitHub.png" style="filter:invert(1);" /></a>
+	</div>
+
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+            // Smooth scroll
+            const navLinks = document.querySelectorAll("nav a");
+            navLinks.forEach(link => {
+                link.addEventListener("click", function (e) {
+                    e.preventDefault();
+
+                    const targetId = this.getAttribute("href").substring(1);
+                    const targetElement = document.getElementById(targetId);
+
+                    if (targetElement) {
+                        targetElement.scrollIntoView({
+                            behavior: "smooth",
+                            block: "start"
+                        });
+                    }
+                    if(window.innerWidth <= 768) {
+                        document.getElementById("sidebar").classList
+                            .remove("active");
+                    }
+                });
+            });
+
+            // Highlighting
+            const sections = [];
+            navLinks.forEach(link => {
+                const targetId = link.getAttribute("href").substring(1);
+                const section = document.getElementById(targetId);
+                if(section) {
+                    sections.push({link, section});
+                }
+            });
+            window.addEventListener("scroll", function() {
+                const scrollPosition = window.scrollY || window.pageYOffset;
+
+                sections.forEach(({link, section}) => {
+                    const offsetTop = section.offsetTop - 20;
+                    const offsetBottom = offsetTop + section.offsetHeight;
+
+                    if (
+                        scrollPosition >= offsetTop &&
+                        scrollPosition < offsetBottom
+                    ) {
+                        link.style.fontWeight = "bold";
+                        link.style.color = "#ffffff";
+                    } else {
+                        link.style.fontWeight = "normal";
+                        link.style.color = "#aaaaaa";
+                    }
+                });
+            });
+
+            // Hamburger toggle
+            const hamburger = document.querySelector(".hamburger");
+            const sidebar = document.getElementById("sidebar");
+            hamburger.addEventListener("click", function() {
+                sidebar.classList.toggle("active");
+            });
+        });
+    </script>
+</body>
+</html>

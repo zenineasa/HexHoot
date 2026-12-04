@@ -2,13 +2,13 @@
 
 ## Status
 
-HexHoot 2.0 uses its own protocol, built from Electron's built-in cryptography. The protocol and its implementation **have not yet been reviewed by an independent cryptographer**. Version 2.0.0 will be released only after that review. Until then, please treat HexHoot as experimental.
+HexHoot 2.0 uses its own protocol, built from Electron's built-in cryptography. The protocol and its implementation **have not yet been reviewed by an independent cryptographer**. Version 2.0.0 is released, but until that review is done, please treat HexHoot as experimental.
 
 ## Supported versions
 
 | Version | Supported |
 |---|---|
-| 2.x (in development) | Yes |
+| 2.x | Yes |
 | 1.x | No. Version 1 has serious known flaws (see the [assessment](docs/assessment/crypto-findings.md)) and will not be fixed. Please don't use it. |
 
 ## Reporting a vulnerability

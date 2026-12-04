@@ -10,7 +10,7 @@
 
 HexHoot is an open-source, peer-to-peer messenger with no central servers. Your account is a key pair that is derived on your own computer from your name and password. Contacts find each other over a distributed hash table (DHT) on the internet, or directly on the local network. Messages are end-to-end encrypted with post-quantum hybrid cryptography.
 
-> **Status: HexHoot 2.0 is in development and has not been independently reviewed yet.** Please don't rely on it for sensitive conversations until the external cryptographic review is done ([SECURITY.md](SECURITY.md)). The installers on the [releases page](https://github.com/zenineasa/HexHoot/releases/latest) are version 1, which cannot talk to version 2.
+> **Status: HexHoot 2.0 is released but has not been independently reviewed yet.** Please treat it as experimental and don't rely on it for sensitive conversations until the external cryptographic review is done ([SECURITY.md](SECURITY.md)). Version 2 cannot talk to version 1, which is no longer supported.
 
 ## Screenshots
 
@@ -61,7 +61,17 @@ We would like to reverse that. HexHoot is an Open Source project that is aimed a
 
 The [design documents](docs/index.md) describe all of it in detail, and [SECURITY.md](SECURITY.md) covers what HexHoot does *not* protect against and how to report a problem.
 
-## Try the development version
+## Download
+
+Installers for HexHoot 2.0 are on the [releases page](https://github.com/zenineasa/HexHoot/releases/latest):
+
+| System | File |
+|---|---|
+| macOS (Apple silicon or Intel) | `.dmg` |
+| Windows | `-setup.exe` installer, or a portable `.zip` |
+| Linux | `.AppImage`, or a `.deb` for Debian and Ubuntu |
+
+## Run from source
 
 1. Install [Node.js](https://nodejs.org/) 22.13 or later.
 2. Clone this repository and install the packages:
