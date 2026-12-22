@@ -361,7 +361,7 @@ export async function launchNetwork(options) {
     let stun = null;
     if (transports.includes('webrtc')) {
         // A local WebTorrent tracker and STUN server
-        tracker = await startTracker();
+        tracker = await startTracker({log: step});
         stun = await startStun();
         env.HEXHOOT_WEBRTC_TRACKERS = tracker.url;
         env.HEXHOOT_WEBRTC_ICE = stun.url;

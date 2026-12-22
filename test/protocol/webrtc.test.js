@@ -130,17 +130,29 @@ class Answerable extends FakePeerConnection {
     }
 }
 
+/**
+ * A browser whose ICE gathering never completes, so each offer waits the
+ * host's whole gathering time (WebKit on the macOS CI runners)
+ */
+class SlowGathering extends Answerable {
+    constructor(...args) {
+        super(...args);
+        this.iceGatheringState = 'gathering';
+    }
+}
+
 // ---- Wiring ----------------------------------------------------------------
 
 /**
  * A WebRTC host behind a fake MessagePortMain, as Core sees it
+ * @param {function} [RTCPeerConnection] the fake to use
  * @return {Promise<Object>} {port, host}
  */
-async function hostPort() {
+async function hostPort(RTCPeerConnection = Answerable) {
     const {WebRtcHost} = await import('../../modules/WebRtc/host.mjs');
     const port = new EventEmitter();
     const host = new WebRtcHost({
-        RTCPeerConnection: Answerable,
+        RTCPeerConnection,
         emit: (msg) => setImmediate(() => port.emit('message',
             {data: structuredClone(msg)})),
     });
@@ -152,10 +164,11 @@ async function hostPort() {
 /**
  * A Messenger over the WebRTC carrier
  * @param {Object} tracker from startTracker()
+ * @param {function} [RTCPeerConnection] the fake to use
  * @return {Promise<Object>} {messenger, carrier, host, received, address}
  */
-async function peer(tracker) {
-    const {port, host} = await hostPort();
+async function peer(tracker, RTCPeerConnection) {
+    const {port, host} = await hostPort(RTCPeerConnection);
     const carrier = new WebRtcCarrier({host: port, trackers: [tracker.url],
         iceServers: []});
     const identity = randomIdentity();
@@ -193,6 +206,23 @@ test('Two people chat over WebRTC, found through a tracker', async (t) => {
     assert.equal(bob.host.connections.size, 1);
     assert.ok(tracker.stats.answers >= 1);
 });
+
+test('A browser slow to gather candidates still gets its offers out',
+    async (t) => {
+        // Core asks again every few seconds while a message waits; asking
+        // again must not throw away offers that are still gathering
+        const tracker = await startTracker();
+        const alice = await peer(tracker, SlowGathering);
+        const bob = await peer(tracker);
+        t.after(async () => {
+            await Promise.all([alice.messenger.stop(), bob.messenger.stop()]);
+            await tracker.close();
+        });
+        await alice.messenger.send(bob.address, 'chat', {text: 'slow'});
+        await waitFor(() => bob.received.length === 1, 'alice\'s message',
+            20000);
+        assert.ok(tracker.stats.offers >= 1);
+    });
 
 test('A 1 MiB frame crosses in 64 KiB chunks', async (t) => {
     const tracker = await startTracker();

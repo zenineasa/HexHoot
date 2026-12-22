@@ -12,9 +12,13 @@ const {WebSocketServer} = require('ws');
  * Start a tracker
  * @param {Object} [options]
  * @param {number} [options.port] 0 for any free port
+ * @param {function} [options.log] called with a line for each message
  * @return {Promise<Object>} {url, stats, close()}
  */
 async function startTracker(options = {}) {
+    // Ids and hashes are 20 binary characters: show three, as hex
+    const short = (text) => [...String(text)].slice(0, 3)
+        .map((c) => c.charCodeAt(0).toString(16).padStart(2, '0')).join('');
     const server = new WebSocketServer({host: '127.0.0.1',
         port: options.port || 0});
     await new Promise((resolve, reject) => {
@@ -39,6 +43,12 @@ async function startTracker(options = {}) {
                 return;
             }
             const hash = msg.info_hash;
+            options.log?.(`tracker: ${short(msg.peer_id)} ` +
+                (msg.answer ? `answers ${short(msg.to_peer_id)}` :
+                    `${msg.event || 'announce'} on ${short(hash)}` +
+                    (msg.offers ? ` with ${msg.offers.length} offers to ` +
+                        `${(swarms.get(hash)?.size || 0)} in its swarm` :
+                        '')));
             peers.set(msg.peer_id, socket);
             if (msg.answer) {
                 stats.answers++;

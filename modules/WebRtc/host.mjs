@@ -30,8 +30,9 @@ const offersPerSeek = 3;
 // seconds.
 const offerTtlMs = 15000;
 // A tracker hands offers out only when they are announced, so offers made
-// while the person was away never reach them. A seek this old is replaced
-// by fresh offers when Core asks again.
+// while the person was away never reach them. A seek whose offers went out
+// this long ago is replaced by fresh offers when Core asks again; one still
+// gathering is not, or a browser slow to gather would never send any.
 const reofferMs = 5000;
 // How long to wait for ICE candidates before sending what we have
 const gatherMs = 5000;
@@ -300,13 +301,16 @@ export class WebRtcHost {
             return;
         }
         if (this.seeks.has(hash)) {
-            if (Date.now() - this.seeks.get(hash).at < reofferMs) {
+            const sentAt = this.seeks.get(hash).sentAt;
+            if (!sentAt || Date.now() - sentAt < reofferMs) {
                 return;
             }
             this.endSeek(hash);
         }
-        const seek = {infoHash, offers: new Map(), at: Date.now()};
-        seek.timer = setTimeout(() => this.endSeek(hash), offerTtlMs);
+        const seek = {infoHash, offers: new Map(), sentAt: 0};
+        // Gathering can take gatherMs; then the offers wait offerTtlMs
+        seek.timer = setTimeout(() => this.endSeek(hash),
+            gatherMs + offerTtlMs);
         this.seeks.set(hash, seek);
         for (const tracker of open) {
             this.offer(tracker, hash, seek).catch(() => {});
@@ -320,21 +324,24 @@ export class WebRtcHost {
      * @param {Object} seek the seek
      */
     async offer(tracker, hash, seek) {
-        const offers = [];
-        for (let i = 0; i < offersPerSeek; i++) {
-            const pc = this.peerConnection();
-            const channel = pc.createDataChannel('hexhoot', {ordered: true});
-            const offerId = randomBinary(20);
-            seek.offers.set(offerId, {pc});
-            channel.onopen = () => this.seekOpened(hash, pc, channel);
-            await pc.setLocalDescription(await pc.createOffer());
-            await this.gathered(pc);
-            if (this.seeks.get(hash) !== seek) {
-                return; // already connected, or given up
-            }
-            offers.push({offer: {type: 'offer',
-                sdp: pc.localDescription.sdp}, offer_id: offerId});
+        // All at once: each may wait gatherMs for its candidates
+        const offers = await Promise.all(Array.from({length: offersPerSeek},
+            async () => {
+                const pc = this.peerConnection();
+                const channel = pc.createDataChannel('hexhoot',
+                    {ordered: true});
+                const offerId = randomBinary(20);
+                seek.offers.set(offerId, {pc});
+                channel.onopen = () => this.seekOpened(hash, pc, channel);
+                await pc.setLocalDescription(await pc.createOffer());
+                await this.gathered(pc);
+                return {offer: {type: 'offer', sdp: pc.localDescription.sdp},
+                    offer_id: offerId};
+            }));
+        if (this.seeks.get(hash) !== seek) {
+            return; // already connected, or given up
         }
+        seek.sentAt ||= Date.now();
         tracker.send({action: 'announce', info_hash: hash,
             peer_id: this.peerId, numwant: offers.length, uploaded: 0,
             downloaded: 0, left: 1, event: 'started', offers});

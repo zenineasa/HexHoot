@@ -30,33 +30,70 @@ const engineOptions = {
 
 /**
  * Runs in the page before its own scripts: records each connection's ICE
- * candidates and states in window.__ice, for the artifacts of a failed test
+ * candidates and states, and each tracker message (only its kind), in
+ * window.__net, for the artifacts of a failed test
  */
-function recordIce() {
+function recordNetwork() {
+    const log = window.__net = [];
+    const note = (what) => log.push(`${Math.round(performance.now())}ms ` +
+        what);
+    // Tracker messages: their action and whether they carry offers or an
+    // answer, never the SDP itself
+    const kind = (data) => {
+        try {
+            const msg = JSON.parse(data);
+            return [msg.action, msg.event, msg.offers ?
+                `${msg.offers.length} offers` : '', msg.offer ? 'offer' : '',
+            msg.answer ? 'answer' : '', msg.info_hash ? 'hash ' +
+                [...msg.info_hash].slice(0, 3).map((c) => c.charCodeAt(0)
+                    .toString(16).padStart(2, '0')).join('') : '']
+                .filter(Boolean).join(' ');
+        } catch (err) {
+            return 'not JSON';
+        }
+    };
+    const NativeSocket = window.WebSocket;
+    window.WebSocket = class extends NativeSocket {
+        /** @param {...*} args as WebSocket's */
+        constructor(...args) {
+            super(...args);
+            note('ws connect ' + args[0]);
+            this.addEventListener('open', () => note('ws open'));
+            this.addEventListener('close', (e) => note('ws close ' + e.code));
+            this.addEventListener('message', (e) => note('ws in ' +
+                kind(e.data)));
+        }
+
+        /** @param {string} data a message */
+        send(data) {
+            note('ws out ' + kind(data));
+            super.send(data);
+        }
+    };
     const Native = window.RTCPeerConnection;
-    const log = window.__ice = [];
     if (!Native) {
         return; // WebKit's Windows build has no WebRTC
     }
+    let count = 0;
     window.RTCPeerConnection = class extends Native {
         /** @param {...*} args as RTCPeerConnection's */
         constructor(...args) {
             super(...args);
-            const id = log.length;
-            const note = (what) => log.push(`${id} ` +
-                `${Math.round(performance.now())}ms ${what}`);
-            note('new ' + JSON.stringify(args[0]?.iceServers ?? []));
-            this.addEventListener('icecandidate', (e) => note('local ' +
+            const id = count++;
+            const pc = (what) => note(`pc${id} ${what}`);
+            pc('new ' + JSON.stringify(args[0]?.iceServers ?? []));
+            this.addEventListener('icecandidate', (e) => pc('local ' +
                 (e.candidate?.candidate || 'end of candidates')));
             this.addEventListener('iceconnectionstatechange', () =>
-                note('ice ' + this.iceConnectionState));
+                pc('ice ' + this.iceConnectionState));
             this.addEventListener('connectionstatechange', () =>
-                note('connection ' + this.connectionState));
+                pc('connection ' + this.connectionState));
             const setRemote = this.setRemoteDescription.bind(this);
             this.setRemoteDescription = (desc) => {
+                pc('remote ' + desc?.type);
                 for (const line of (desc?.sdp || '').split('\r\n')) {
                     if (line.startsWith('a=candidate:')) {
-                        note('remote ' + line.slice(2));
+                        pc('remote ' + line.slice(2));
                     }
                 }
                 return setRemote(desc);
@@ -130,7 +167,7 @@ export async function launchWebPage(options) {
     };
 
     try {
-        await context.addInitScript(recordIce);
+        await context.addInitScript(recordNetwork);
         const page = context.pages()[0] || await context.newPage();
         if (options.clearStorage) {
             // Another page of the same origin, before the app opens files
@@ -197,10 +234,10 @@ export async function launchWebPage(options) {
             saveArtifacts: async (dir) => {
                 fs.mkdirSync(dir, {recursive: true});
                 fs.writeFileSync(path.join(dir, `${name}.log`), log.join(''));
-                const ice = await evaluate('window.__ice', 5000)
+                const network = await evaluate('window.__net', 5000)
                     .catch((err) => [String(err)]);
-                fs.writeFileSync(path.join(dir, `${name}.json`),
-                    JSON.stringify({browser, errors, dialogs, ice}, null, 2));
+                fs.writeFileSync(path.join(dir, `${name}.json`), JSON.stringify(
+                    {browser, errors, dialogs, network}, null, 2));
                 try {
                     fs.writeFileSync(path.join(dir, `${name}.png`),
                         await screenshot());
