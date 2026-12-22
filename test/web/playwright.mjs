@@ -29,6 +29,40 @@ const engineOptions = {
 };
 
 /**
+ * Runs in the page before its own scripts: records each connection's ICE
+ * candidates and states in window.__ice, for the artifacts of a failed test
+ */
+function recordIce() {
+    const Native = window.RTCPeerConnection;
+    const log = window.__ice = [];
+    window.RTCPeerConnection = class extends Native {
+        /** @param {...*} args as RTCPeerConnection's */
+        constructor(...args) {
+            super(...args);
+            const id = log.length;
+            const note = (what) => log.push(`${id} ` +
+                `${Math.round(performance.now())}ms ${what}`);
+            note('new ' + JSON.stringify(args[0]?.iceServers ?? []));
+            this.addEventListener('icecandidate', (e) => note('local ' +
+                (e.candidate?.candidate || 'end of candidates')));
+            this.addEventListener('iceconnectionstatechange', () =>
+                note('ice ' + this.iceConnectionState));
+            this.addEventListener('connectionstatechange', () =>
+                note('connection ' + this.connectionState));
+            const setRemote = this.setRemoteDescription.bind(this);
+            this.setRemoteDescription = (desc) => {
+                for (const line of (desc?.sdp || '').split('\r\n')) {
+                    if (line.startsWith('a=candidate:')) {
+                        note('remote ' + line.slice(2));
+                    }
+                }
+                return setRemote(desc);
+            };
+        }
+    };
+}
+
+/**
  * Wait for a value
  * @param {function} get returns the value, or a falsy value to keep waiting
  * @param {string} what description for the timeout error
@@ -91,6 +125,7 @@ export async function launchWebPage(options) {
     };
 
     try {
+        await context.addInitScript(recordIce);
         const page = context.pages()[0] || await context.newPage();
         const onConsole = (where) => (msg) => {
             log.push(`[${where} ${msg.type()}] ${msg.text()}\n`);
@@ -149,8 +184,10 @@ export async function launchWebPage(options) {
             saveArtifacts: async (dir) => {
                 fs.mkdirSync(dir, {recursive: true});
                 fs.writeFileSync(path.join(dir, `${name}.log`), log.join(''));
+                const ice = await evaluate('window.__ice', 5000)
+                    .catch((err) => [String(err)]);
                 fs.writeFileSync(path.join(dir, `${name}.json`),
-                    JSON.stringify({browser, errors, dialogs}, null, 2));
+                    JSON.stringify({browser, errors, dialogs, ice}, null, 2));
                 try {
                     fs.writeFileSync(path.join(dir, `${name}.png`),
                         await screenshot());
