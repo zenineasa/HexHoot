@@ -166,7 +166,8 @@ export async function launchApp(options = {}) {
                 const targets = await (await fetch(
                     `http://127.0.0.1:${port}/json`)).json();
                 return targets.find((target) => target.type === 'page' &&
-                    target.url.startsWith('app://hexhoot/'));
+                    // Not the hidden WebRTC host window
+                    target.url.startsWith('app://hexhoot/modules/Main/'));
             } catch (err) {
                 return undefined;
             }

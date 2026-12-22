@@ -39,10 +39,22 @@ module.exports = function testHooks(app) {
     }
     const env = process.env;
     const overrides = {};
-    // HEXHOOT_TRANSPORTS: 'dht', 'lan', 'dht,lan', or 'none'
+    // HEXHOOT_TRANSPORTS: any of 'dht', 'lan' and 'webrtc' ('dht,lan',
+    // 'webrtc', ...), or 'none'
     if (env.HEXHOOT_TRANSPORTS !== undefined) {
         overrides.transports = list(env.HEXHOOT_TRANSPORTS)
-            .filter((name) => name === 'dht' || name === 'lan');
+            .filter((name) => ['dht', 'lan', 'webrtc'].includes(name));
+    }
+    // HEXHOOT_WEBRTC_TRACKERS: "ws://127.0.0.1:port,...", a local tracker,
+    // so tests never touch the public ones
+    if (env.HEXHOOT_WEBRTC_TRACKERS) {
+        overrides.webrtcTrackers = list(env.HEXHOOT_WEBRTC_TRACKERS);
+    }
+    // HEXHOOT_WEBRTC_ICE: STUN addresses ("stun:host:port,..."), or 'none'
+    // for local candidates only
+    if (env.HEXHOOT_WEBRTC_ICE !== undefined) {
+        overrides.webrtcIceServers = env.HEXHOOT_WEBRTC_ICE === 'none' ? [] :
+            list(env.HEXHOOT_WEBRTC_ICE).map((urls) => ({urls}));
     }
     // HEXHOOT_DHT_BOOTSTRAP: "host:port,..." of a testnet, so tests never
     // touch the public DHT

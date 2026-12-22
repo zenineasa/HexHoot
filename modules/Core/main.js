@@ -1,7 +1,8 @@
 /* Copyright (c) 2026 Zenin Easa Panthakkalakath */
 
 // Entry point of the Core utilityProcess. The main process sends one 'init'
-// message with the configuration, then one 'connect' message with a
+// message with the configuration (and, if the WebRTC carrier is on, a
+// MessagePort to the WebRTC host window), then one 'connect' message with a
 // MessagePort for each renderer. Renderers call Core methods over their port:
 //   request:  {id, method, args}
 //   response: {id, result} or {id, error, code, problems}
@@ -15,6 +16,7 @@ const Core = require('./index');
 const EncryptedStore = require('./EncryptedStore');
 const DhtCarrier = require('../Protocol/DhtCarrier');
 const LanCarrier = require('../Protocol/LanCarrier');
+const WebRtcCarrier = require('../Protocol/WebRtcCarrier');
 const {withFaults} = require('../Protocol/faults');
 const {rendererMethods} = require('./constants.mjs');
 
@@ -47,16 +49,19 @@ const sealer = {
  * Create and start Core
  * @param {Object} config from the main process
  * @param {string} config.userData directory for the database and keyring
- * @param {Array} [config.transports] 'dht' and/or 'lan'; both by default
+ * @param {Array} [config.transports] 'dht', 'lan' and/or 'webrtc'; 'dht'
+ * and 'lan' by default
  * @param {Array} [config.dhtBootstrap] DHT bootstrap nodes
  * @param {number} [config.lanPort] first LAN port to try
  * @param {Array} [config.lanPeers] static LAN peers ("host:port")
+ * @param {Array} [config.webrtcTrackers] WebTorrent trackers to use
+ * @param {Array} [config.webrtcIceServers] RTCIceServer objects
  * @param {Object} [config.scryptParams] tests only (testHooks.js)
  * @param {number} [config.clockOffsetMs] tests only (testHooks.js)
  * @param {Object} [config.faults] tests only (testHooks.js)
  * @param {number} [config.retryMs] tests only (testHooks.js)
  */
-async function init(config) {
+async function init(config, webRtcHost) {
     const enabled = config.transports || ['dht', 'lan'];
     core = new Core({
         store: new EncryptedStore(path.join(config.userData,
@@ -75,6 +80,11 @@ async function init(config) {
             ...enabled.includes('lan') ?
                 [new LanCarrier({port: config.lanPort,
                     peers: config.lanPeers})] : [],
+            // The hidden window that holds the WebRTC connections (Main)
+            ...enabled.includes('webrtc') && webRtcHost ?
+                [new WebRtcCarrier({host: webRtcHost,
+                    trackers: config.webrtcTrackers,
+                    iceServers: config.webrtcIceServers})] : [],
         ].map((carrier) => config.faults ?
             withFaults(carrier, config.faults) : carrier),
     });
@@ -107,7 +117,9 @@ function connect(port) {
 
 process.parentPort.on('message', ({data, ports}) => {
     if (data.type === 'init' && !ready) {
-        ready = init(data.config);
+        // The init message may carry a port to the WebRTC host
+        ports[0]?.start();
+        ready = init(data.config, ports[0]);
         ready.catch((err) => {
             console.error('Core failed to start:', err);
             process.exit(1);

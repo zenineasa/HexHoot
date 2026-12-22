@@ -1,5 +1,10 @@
 # Log
 
+## 2026-12-22
+
+* **Update**: Web version, phase W1: the desktop app has a WebRTC carrier, off by default ([web version](/design/web-version.md)). A hidden, sandboxed window holds the connections and finds peers through WebTorrent trackers; Core frames and routes, in 64 KiB chunks. Only the owner of an info hash answers offers. Only the app's own page may now connect to Core. Tests use a local tracker; Chromium's mDNS names for local addresses are off in test mode, because mDNS is missing in CI containers.
+* **Creation**: [HexHoot on the web](/design/web-version.md). A browser cannot open UDP or TCP sockets (not from WASM or an emulated Linux either), so it cannot join Hyperswarm. The web version uses a WebRTC carrier instead, with public WebTorrent trackers as the meeting point, so the project runs no server. The desktop app gets the same carrier, in a hidden window, so web and desktop users are one network. Phases W1–W5; [Q17](/plan/open-questions.md) added.
+
 ## 2026-11-27
 
 * **Decision**: Packaging follows Konjugate: `@electron/packager` plus HexHoot's own scripts instead of Electron Forge. Releases are a DMG (ad hoc signed), an NSIS installer and a portable zip, and an AppImage and a .deb, built on native runners by `.github/workflows/release.yml`. The .rpm and Squirrel installer are dropped. The packaged app keeps only its own platform's native binaries, about 10 MB less per installer ([roadmap](/plan/roadmap.md)).

@@ -22,6 +22,7 @@ import {launchApp} from './driver.mjs';
 
 const require = createRequire(import.meta.url);
 const createTestnet = require('hyperdht/testnet');
+const {startTracker} = require('../peers/tracker');
 const electron = require('electron');
 const root = path.resolve(import.meta.dirname, '../..');
 
@@ -318,7 +319,8 @@ async function startEvilPeer(name, lanPort, lanPeers) {
 /**
  * Launch a network of apps
  * @param {Object} options
- * @param {string} options.transport 'dht', 'lan' or 'dht,lan'
+ * @param {string} options.transport 'dht', 'lan', 'webrtc', or several
+ * ('dht,lan')
  * @param {Array} options.peers peer names, for example ['alice', 'bob']
  * @param {Array} [options.evil] names of adversarial headless peers
  * (test/peers/evilPeer.js); LAN only
@@ -347,6 +349,14 @@ export async function launchNetwork(options) {
             .map(({host, port}) => `${host}:${port}`).join();
         step('testnet ' + env.HEXHOOT_DHT_BOOTSTRAP);
     }
+    let tracker = null;
+    if (transports.includes('webrtc')) {
+        // A local WebTorrent tracker, and local ICE candidates only
+        tracker = await startTracker();
+        env.HEXHOOT_WEBRTC_TRACKERS = tracker.url;
+        env.HEXHOOT_WEBRTC_ICE = 'none';
+        step('tracker ' + tracker.url);
+    }
     let ports = [];
     if (transports.includes('lan')) {
         ports = await Promise.all(names.map(freePort));
@@ -358,6 +368,7 @@ export async function launchNetwork(options) {
     const close = async () => {
         await Promise.allSettled(Object.values(peers).map((p) => p.close()));
         await testnet?.destroy();
+        await tracker?.close();
         for (const dir of profiles) {
             fs.rmSync(dir, {recursive: true, force: true,
                 maxRetries: 10});

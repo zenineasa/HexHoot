@@ -7,3 +7,4 @@
 * [Wire protocol v2](wire-protocol-v2.md) - Framing, envelope types, and the inner message schema for Hyperswarm and LAN.
 * [Testing infrastructure](testing-infrastructure.md) - Five test layers, including a Konjugate-style harness that launches several HexHoot apps that message each other over a local DHT testnet.
 * [The Hive UI](ui-hive.md) - The v2 interface: contacts as a honeycomb, conversations as a chain, every scenario it must handle, and the navigation between screens.
+* [HexHoot on the web](web-version.md) - The same HexHoot as a static web app with no server of our own: a WebRTC carrier, found through public WebTorrent trackers, that the desktop app also gets.
