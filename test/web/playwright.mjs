@@ -35,6 +35,9 @@ const engineOptions = {
 function recordIce() {
     const Native = window.RTCPeerConnection;
     const log = window.__ice = [];
+    if (!Native) {
+        return; // WebKit's Windows build has no WebRTC
+    }
     window.RTCPeerConnection = class extends Native {
         /** @param {...*} args as RTCPeerConnection's */
         constructor(...args) {
@@ -103,6 +106,8 @@ export function webBrowser() {
  * @param {string} [options.userData] reuse this profile (a restart); it is
  * then kept on close
  * @param {string} [options.browser] 'chromium', 'firefox' or 'webkit'
+ * @param {boolean} [options.clearStorage] empty the origin's OPFS first,
+ * which WebKit on macOS keeps outside the profile
  * @return {Object} a handle like launchApp's
  */
 export async function launchWebPage(options) {
@@ -127,6 +132,14 @@ export async function launchWebPage(options) {
     try {
         await context.addInitScript(recordIce);
         const page = context.pages()[0] || await context.newPage();
+        if (options.clearStorage) {
+            // Another page of the same origin, before the app opens files
+            // and before errors are counted (it is a 404)
+            await page.goto(new URL('/clear-storage', options.url).href);
+            await page.evaluate(`navigator.storage.getDirectory().then(
+                async (dir) => { for await (const name of dir.keys()) {
+                    await dir.removeEntry(name, {recursive: true}); } })`);
+        }
         const onConsole = (where) => (msg) => {
             log.push(`[${where} ${msg.type()}] ${msg.text()}\n`);
             if (msg.type() === 'error') {

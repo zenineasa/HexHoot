@@ -160,9 +160,14 @@ export async function launchApp(options = {}) {
     try {
         const portFile = path.join(userData, 'DevToolsActivePort');
         fs.rmSync(portFile, {force: true}); // from an earlier run
-        const port = await poll(() => fs.existsSync(portFile) &&
-            fs.readFileSync(portFile, 'utf8').split('\n')[0],
-        'the DevTools port', 30000);
+        const port = await poll(async () => {
+            try {
+                return fs.readFileSync(portFile, 'utf8').split('\n')[0];
+            } catch (err) {
+                // Not there yet, or (Windows) still being written: EBUSY
+                return undefined;
+            }
+        }, 'the DevTools port', 30000);
         const page = await poll(async () => {
             try {
                 const targets = await (await fetch(

@@ -3,17 +3,19 @@
 // The web version (docs/design/web-version.md) against the desktop app: the
 // web build is served from 127.0.0.1 and opened in a browser through
 // Playwright (test/web/playwright.mjs) in each engine: Chromium, Firefox and
-// WebKit, Safari's (HEXHOOT_WEB_BROWSER=webkit runs only that one). It talks
-// to desktop apps over WebRTC, found through a local WebTorrent tracker, with
-// a local STUN server. One network: the same friend requests, chats and
-// receipts across both.
+// WebKit, Safari's, except on Windows (HEXHOOT_WEB_BROWSER=webkit runs only
+// that one). It talks to desktop apps over WebRTC, found through a local
+// WebTorrent tracker, with a local STUN server. One network: the same
+// friend requests, chats and receipts across both.
 
 import {describe} from 'node:test';
 import assert from 'node:assert/strict';
 import {useNetwork, befriend} from './orchestrator.mjs';
 
+// WebKit's Windows build has no WebRTC (and there is no Safari for Windows)
 const browsers = process.env.HEXHOOT_WEB_BROWSER ?
-    [process.env.HEXHOOT_WEB_BROWSER] : ['chromium', 'firefox', 'webkit'];
+    [process.env.HEXHOOT_WEB_BROWSER] : process.platform === 'win32' ?
+        ['chromium', 'firefox'] : ['chromium', 'firefox', 'webkit'];
 
 for (const browser of browsers) {
     describe(`A desktop user and a web user over WebRTC, in ${browser}`, () => {

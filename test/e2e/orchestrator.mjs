@@ -368,13 +368,19 @@ export async function launchNetwork(options) {
         step(`tracker ${tracker.url}, ${stun.url}`);
     }
     const web = options.web || [];
-    let site = null;
+    // One server, so one origin, per web peer: WebKit on macOS keeps
+    // OPFS per origin for all its profiles at once
+    const sites = {};
     if (web.length) {
         if (options.transport !== 'webrtc') {
             throw new Error('Web peers have only the WebRTC carrier');
         }
-        site = await serve(await buildWeb());
-        step(`web build at ${site.url} in ${options.browser || webBrowser()}`);
+        const dir = await buildWeb();
+        for (const name of web) {
+            sites[name] = await serve(dir);
+            step(`${name}: web build at ${sites[name].url} in ` +
+                (options.browser || webBrowser()));
+        }
     }
     let ports = [];
     if (transports.includes('lan')) {
@@ -389,7 +395,7 @@ export async function launchNetwork(options) {
         await testnet?.destroy();
         await tracker?.close();
         await stun?.close();
-        await site?.close();
+        await Promise.all(Object.values(sites).map((site) => site.close()));
         for (const dir of profiles) {
             fs.rmSync(dir, {recursive: true, force: true,
                 maxRetries: 10});
@@ -408,7 +414,7 @@ export async function launchNetwork(options) {
         profiles.push(userData);
         const launchOptions = {name, userData, browser: options.browser,
             // The web build, with the same test settings as the apps
-            url: web.includes(name) ? `${site.url}?scryptN=16384&` +
+            url: web.includes(name) ? `${sites[name].url}?scryptN=16384&` +
                 `tracker=${encodeURIComponent(tracker.url)}&` +
                 `stun=${encodeURIComponent(stun.url)}` : undefined,
             env: Object.assign({}, env, ports.length ? {
@@ -416,8 +422,9 @@ export async function launchNetwork(options) {
                 HEXHOOT_LAN_PEERS: lanPeers(i).join(),
             } : {})};
         const launch = web.includes(name) ? launchWebPage : launchApp;
-        const app = addActions(await launch(launchOptions),
-            names.length - 1);
+        // A port can come round again: start with empty site storage
+        const app = addActions(await launch(Object.assign({clearStorage: true},
+            launchOptions)), names.length - 1);
         /**
          * Close the app and start it again on the same profile
          * @param {function} [whileDown] runs while the app is closed
