@@ -64,11 +64,21 @@ function hostAdapter(port) {
  */
 async function init(config, hostPort) {
     const sqlite3 = await sqlite3InitModule();
+    const handle = globalThis.FileSystemFileHandle?.prototype;
+    if (!handle || !('createSyncAccessHandle' in handle)) {
+        throw new Error('this browser cannot keep files (OPFS)');
+    }
     let pool;
     try {
         pool = await sqlite3.installOpfsSAHPoolVfs({name: 'hexhoot'});
     } catch (err) {
-        // Its files are held by another tab
+        // Only a locked file means another tab holds them: Chromium and
+        // Firefox say NoModificationAllowedError, WebKit InvalidStateError.
+        // Anything else (Safari's private browsing has no OPFS) is shown.
+        if (!['NoModificationAllowedError', 'InvalidStateError']
+            .includes(err?.name)) {
+            throw err;
+        }
         const busy = new Error('HexHoot is already open in another tab');
         busy.code = 'OPEN_ELSEWHERE';
         throw busy;

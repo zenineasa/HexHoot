@@ -94,7 +94,7 @@ A web page is downloaded again on every visit, so **whoever controls the site ca
 
 ## Engines
 
-The E2E test runs in all three engines, peers on one computer. Each hides local addresses behind `.local` names by default; tests use a local STUN server (`test/peers/stun.js`), so each also offers its address the way it would with a public STUN server. WebKit offers only `.local` names without one. On a phone, two peers on different mobile networks may still fail to connect without TURN (W5).
+The E2E test runs in all three engines, peers on one computer. Each hides local addresses behind `.local` names by default; tests use a local STUN server (`test/peers/stun.js`), so each also offers its address the way it would with a public STUN server. WebKit offers only `.local` names without one. Playwright's WebKit on macOS shares OPFS between profiles, so each web peer in a test has its own origin; its Windows build has no WebRTC and is skipped there. Safari's private browsing has no OPFS, and the app says it cannot start. On a phone, two peers on different mobile networks may still fail to connect without TURN (W5).
 
 # Phases
 

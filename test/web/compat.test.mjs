@@ -12,6 +12,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import os from 'node:os';
 import {createRequire} from 'node:module';
+import {pathToFileURL} from 'node:url';
 import * as esbuild from 'esbuild';
 
 const require = createRequire(import.meta.url);
@@ -45,7 +46,8 @@ async function webBuild() {
         },
     });
     try {
-        return await import(outfile);
+        // A file:// URL: Windows paths (C:\...) are not valid import specifiers
+        return await import(pathToFileURL(outfile).href);
     } finally {
         fs.rmSync(dir, {recursive: true, force: true});
     }
