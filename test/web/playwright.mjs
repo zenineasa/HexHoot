@@ -1,0 +1,168 @@
+/* Copyright (c) 2026 Zenin Easa Panthakkalakath */
+
+// Opens the web build in a real browser engine through Playwright: Chromium,
+// Firefox or WebKit (Safari's engine). The handle has the same shape as the
+// desktop app's (test/e2e/driver.mjs), so a scenario can mix the two. The
+// profile is a folder that outlives close(), so a restart keeps OPFS and
+// IndexedDB, as reopening a tab does.
+
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {setTimeout as sleep} from 'node:timers/promises';
+import {chromium, firefox, webkit} from 'playwright';
+
+const engines = {chromium, firefox, webkit};
+
+/**
+ * Settings per engine. All peers share this computer and use no STUN
+ * server, so each must show its real host address in ICE candidates
+ * instead of a .local name.
+ */
+const engineOptions = {
+    chromium: {args: ['--disable-features=WebRtcHideLocalIpsWithMdns']},
+    firefox: {firefoxUserPrefs: {
+        'media.peerconnection.ice.obfuscate_host_addresses': false,
+        'media.peerconnection.ice.loopback': true,
+    }},
+    webkit: {},
+};
+
+/**
+ * Wait for a value
+ * @param {function} get returns the value, or a falsy value to keep waiting
+ * @param {string} what description for the timeout error
+ * @param {number} timeout milliseconds
+ * @return {*} the value
+ */
+async function poll(get, what, timeout) {
+    const end = Date.now() + timeout;
+    while (Date.now() < end) {
+        const value = await Promise.race([get(),
+            sleep(Math.max(end - Date.now(), 100), undefined, {ref: false})]);
+        if (value) {
+            return value;
+        }
+        await sleep(100);
+    }
+    throw new Error('Timed out waiting for ' + what);
+}
+
+/**
+ * The browser engine the web tests use: HEXHOOT_WEB_BROWSER, or Chromium
+ * @return {string} 'chromium', 'firefox' or 'webkit'
+ */
+export function webBrowser() {
+    const name = process.env.HEXHOOT_WEB_BROWSER || 'chromium';
+    if (!engines[name]) {
+        throw new Error('HEXHOOT_WEB_BROWSER must be one of ' +
+            Object.keys(engines).join(', '));
+    }
+    return name;
+}
+
+/**
+ * Open the web build
+ * @param {Object} options
+ * @param {string} options.url the page
+ * @param {string} [options.name] peer name, used in logs
+ * @param {string} [options.userData] reuse this profile (a restart); it is
+ * then kept on close
+ * @param {string} [options.browser] 'chromium', 'firefox' or 'webkit'
+ * @return {Object} a handle like launchApp's
+ */
+export async function launchWebPage(options) {
+    const name = options.name || 'web';
+    const browser = options.browser || webBrowser();
+    const userData = options.userData ||
+        fs.mkdtempSync(path.join(os.tmpdir(), `hexhoot-${name}-`));
+    const log = [];
+    const errors = [];
+    const dialogs = [];
+    const context = await engines[browser].launchPersistentContext(userData,
+        Object.assign({headless: true, viewport: {width: 1280, height: 800}},
+            engineOptions[browser]));
+    const close = async () => {
+        await context.close().catch(() => {});
+        if (!options.userData) {
+            fs.rmSync(userData, {recursive: true, force: true,
+                maxRetries: 10});
+        }
+    };
+
+    try {
+        const page = context.pages()[0] || await context.newPage();
+        const onConsole = (where) => (msg) => {
+            log.push(`[${where} ${msg.type()}] ${msg.text()}\n`);
+            if (msg.type() === 'error') {
+                errors.push(msg.text());
+            }
+        };
+        page.on('console', onConsole('page'));
+        page.on('worker', (worker) => worker.on('console',
+            onConsole('worker')));
+        page.on('pageerror', (err) => errors.push(err.stack || err.message));
+        page.on('dialog', (dialog) => {
+            dialogs.push(dialog.message());
+            dialog.accept().catch(() => {});
+        });
+        await page.goto(options.url);
+
+        /**
+         * Evaluate an expression in the page; promises are awaited
+         * @param {string} expression JavaScript
+         * @param {number} [timeout] milliseconds
+         * @return {*} the (JSON-serializable) result
+         */
+        const evaluate = (expression, timeout = 60000) => Promise.race([
+            page.evaluate(expression),
+            sleep(timeout, undefined, {ref: false}).then(() => {
+                throw new Error(`No answer in ${timeout / 1000} s from ` +
+                    `${name}: ${expression.slice(0, 200)}`);
+            })]);
+        const screenshot = () => page.screenshot();
+
+        return {
+            name,
+            userData,
+            browser,
+            errors,
+            dialogs,
+            log,
+            evaluate,
+            waitFor: (expression, timeout = 15000) => poll(
+                () => evaluate(expression).catch(() => undefined),
+                `${name}: ${expression}`, timeout),
+            click: (selector) => evaluate(
+                `document.querySelector(${JSON.stringify(selector)}).click()`),
+            type: (selector, value) => evaluate(`(() => {
+                const el = document.querySelector(${JSON.stringify(selector)});
+                el.value = ${JSON.stringify(value)};
+                el.dispatchEvent(new Event('input', {bubbles: true}));
+            })()`),
+            core: (method, ...args) => evaluate(
+                `window.hexhoot.core.call(${JSON.stringify(method)}, ` +
+                `${JSON.stringify(args)})`),
+            screenshot,
+            killCore: () => false,
+            resize: (width, height) => page.setViewportSize({width, height}),
+            saveArtifacts: async (dir) => {
+                fs.mkdirSync(dir, {recursive: true});
+                fs.writeFileSync(path.join(dir, `${name}.log`), log.join(''));
+                fs.writeFileSync(path.join(dir, `${name}.json`),
+                    JSON.stringify({browser, errors, dialogs}, null, 2));
+                try {
+                    fs.writeFileSync(path.join(dir, `${name}.png`),
+                        await screenshot());
+                } catch (err) {
+                    // The page may be gone; the log is still useful
+                }
+            },
+            close,
+        };
+    } catch (err) {
+        await close();
+        err.message += '\n--- page log ---\n' + log.join('');
+        throw err;
+    }
+}

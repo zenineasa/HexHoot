@@ -26,8 +26,13 @@
 // Offers per seek and tracker: the tracker gives each to one random peer
 // of the swarm, which may be another seeker
 const offersPerSeek = 3;
-// An offer that nobody answered in this time is dropped
-const offerTtlMs = 30000;
+// An offer that nobody answered in this time is dropped. Answers come in
+// seconds.
+const offerTtlMs = 15000;
+// A tracker hands offers out only when they are announced, so offers made
+// while the person was away never reach them. A seek this old is replaced
+// by fresh offers when Core asks again.
+const reofferMs = 5000;
 // How long to wait for ICE candidates before sending what we have
 const gatherMs = 5000;
 // Announces are repeated so the tracker keeps us in its swarm
@@ -36,6 +41,10 @@ const announceMs = 60000;
 const reconnectMs = [1000, 2000, 5000, 10000, 30000];
 // Offers being answered at once; more are ignored (a flood)
 const maxAnswering = 32;
+// A connection that lost its peer for this long is closed, so Core seeks
+// them again instead of writing into it. Browsers wait some 30 seconds
+// before calling it failed; a browser that quit leaves it hanging that long.
+const disconnectedMs = 4000;
 
 /**
  * @param {string} hex an even number of hex digits
@@ -279,17 +288,24 @@ export class WebRtcHost {
     }
 
     /**
-     * Try to connect to the owner of an info hash. A seek already under way
-     * is left alone; Core asks again while it has something to send.
+     * Try to connect to the owner of an info hash. A recent seek is left
+     * alone; an older one is replaced. Core asks again while it has
+     * something to send.
      * @param {string} infoHash 40 hex digits
      */
     seek(infoHash) {
         const hash = hexToBinary(infoHash);
         const open = this.trackers.filter((t) => t.open);
-        if (this.seeks.has(hash) || hash === this.listening || !open.length) {
+        if (hash === this.listening || !open.length) {
             return;
         }
-        const seek = {infoHash, offers: new Map()};
+        if (this.seeks.has(hash)) {
+            if (Date.now() - this.seeks.get(hash).at < reofferMs) {
+                return;
+            }
+            this.endSeek(hash);
+        }
+        const seek = {infoHash, offers: new Map(), at: Date.now()};
         seek.timer = setTimeout(() => this.endSeek(hash), offerTtlMs);
         this.seeks.set(hash, seek);
         for (const tracker of open) {
@@ -450,10 +466,14 @@ export class WebRtcHost {
             }
         };
         channel.onclose = () => this.drop(id);
+        let timer = null;
         pc.addEventListener('connectionstatechange', () => {
+            clearTimeout(timer);
             if (pc.connectionState === 'failed' ||
                 pc.connectionState === 'closed') {
                 this.drop(id);
+            } else if (pc.connectionState === 'disconnected') {
+                timer = setTimeout(() => this.drop(id), disconnectedMs);
             }
         });
         this.emit({type: 'open', id, infoHash, seeker});

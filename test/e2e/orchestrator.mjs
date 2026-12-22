@@ -19,10 +19,14 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import {launchApp} from './driver.mjs';
+import {launchWebPage, webBrowser} from '../web/playwright.mjs';
+import {serve} from '../web/server.mjs';
+import {buildWeb} from '../../scripts/build-web.mjs';
 
 const require = createRequire(import.meta.url);
 const createTestnet = require('hyperdht/testnet');
 const {startTracker} = require('../peers/tracker');
+const {startStun} = require('../peers/stun');
 const electron = require('electron');
 const root = path.resolve(import.meta.dirname, '../..');
 
@@ -324,6 +328,10 @@ async function startEvilPeer(name, lanPort, lanPeers) {
  * @param {Array} options.peers peer names, for example ['alice', 'bob']
  * @param {Array} [options.evil] names of adversarial headless peers
  * (test/peers/evilPeer.js); LAN only
+ * @param {Array} [options.web] names of peers that run the web build in a
+ * browser (test/web/playwright.mjs) instead of the desktop app; WebRTC only
+ * @param {string} [options.browser] their engine: 'chromium', 'firefox' or
+ * 'webkit'; HEXHOOT_WEB_BROWSER, or Chromium, by default
  * @param {Object} [options.env] more environment variables for every app,
  * for example {HEXHOOT_TEST_FAULTS: 'drop:0.1'}
  * @return {Object} {peers: {name: handle}, step(text), saveArtifacts(label),
@@ -350,12 +358,23 @@ export async function launchNetwork(options) {
         step('testnet ' + env.HEXHOOT_DHT_BOOTSTRAP);
     }
     let tracker = null;
+    let stun = null;
     if (transports.includes('webrtc')) {
-        // A local WebTorrent tracker, and local ICE candidates only
+        // A local WebTorrent tracker and STUN server
         tracker = await startTracker();
+        stun = await startStun();
         env.HEXHOOT_WEBRTC_TRACKERS = tracker.url;
-        env.HEXHOOT_WEBRTC_ICE = 'none';
-        step('tracker ' + tracker.url);
+        env.HEXHOOT_WEBRTC_ICE = stun.url;
+        step(`tracker ${tracker.url}, ${stun.url}`);
+    }
+    const web = options.web || [];
+    let site = null;
+    if (web.length) {
+        if (options.transport !== 'webrtc') {
+            throw new Error('Web peers have only the WebRTC carrier');
+        }
+        site = await serve(await buildWeb());
+        step(`web build at ${site.url} in ${options.browser || webBrowser()}`);
     }
     let ports = [];
     if (transports.includes('lan')) {
@@ -369,6 +388,8 @@ export async function launchNetwork(options) {
         await Promise.allSettled(Object.values(peers).map((p) => p.close()));
         await testnet?.destroy();
         await tracker?.close();
+        await stun?.close();
+        await site?.close();
         for (const dir of profiles) {
             fs.rmSync(dir, {recursive: true, force: true,
                 maxRetries: 10});
@@ -385,12 +406,17 @@ export async function launchNetwork(options) {
         const userData = fs.mkdtempSync(path.join(os.tmpdir(),
             `hexhoot-${name}-`));
         profiles.push(userData);
-        const launchOptions = {name, userData,
+        const launchOptions = {name, userData, browser: options.browser,
+            // The web build, with the same test settings as the apps
+            url: web.includes(name) ? `${site.url}?scryptN=16384&` +
+                `tracker=${encodeURIComponent(tracker.url)}&` +
+                `stun=${encodeURIComponent(stun.url)}` : undefined,
             env: Object.assign({}, env, ports.length ? {
                 HEXHOOT_LAN_PORT: String(ports[i]),
                 HEXHOOT_LAN_PEERS: lanPeers(i).join(),
             } : {})};
-        const app = addActions(await launchApp(launchOptions),
+        const launch = web.includes(name) ? launchWebPage : launchApp;
+        const app = addActions(await launch(launchOptions),
             names.length - 1);
         /**
          * Close the app and start it again on the same profile
@@ -402,7 +428,7 @@ export async function launchNetwork(options) {
             await app.close();
             await whileDown?.();
             // Same object, new process: scenarios keep their handle
-            Object.assign(app, await launchApp(launchOptions));
+            Object.assign(app, await launch(launchOptions));
             app.errors.unshift(...errors);
         };
         peers[name] = app;

@@ -1,7 +1,7 @@
 {
     "coprightMessage": "Copyright © 2022-2026 Zenin Easa Panthakkalakath",
     "name": "hexhoot",
-    "version": "2.0.0",
+    "version": "2.1.0",
     "description": "HexHoot: An Opensource Peer-to-peer Social Network with Zero-Knowledge-Proof based authentication.",
     "repository": {
         "type": "git",
@@ -10,12 +10,13 @@
     "main": "modules/Main/index.js",
     "scripts": {
         "start": "electron .",
-        "test": "npm run test:unit && npm run test:capability && npm run test:crypto && npm run test:protocol && npm run test:core && npm run test:e2e",
+        "test": "npm run test:unit && npm run test:capability && npm run test:crypto && npm run test:protocol && npm run test:core && npm run test:web && npm run test:e2e",
         "test:unit": "node --test \"test/unit/**/*.test.js\"",
         "test:capability": "node scripts/electron-node.js --test \"test/capability/**/*.test.js\"",
         "test:crypto": "node scripts/electron-node.js --test \"test/crypto/**/*.test.js\"",
         "test:protocol": "node scripts/electron-node.js --test --test-force-exit --test-timeout=120000 \"test/protocol/**/*.test.js\"",
         "test:core": "node scripts/electron-node.js --test --test-force-exit --test-timeout=120000 \"test/core/**/*.test.js\"",
+        "test:web": "node scripts/electron-node.js --test \"test/web/**/*.test.mjs\"",
         "test:e2e": "node scripts/run-e2e.mjs",
         "test:packaged": "node --test --test-timeout=1200000 \"test/packaged/**/*.test.mjs\"",
         "lint": "eslint . && copyright-header --copyrightHolder \"Zenin Easa Panthakkalakath\"",
@@ -28,12 +29,21 @@
         "@electron/asar": "^4.3.4",
         "@electron/fuses": "^2.1.3",
         "@electron/packager": "^20.3.0",
+        "@noble/ciphers": "^2.5.0",
+        "@noble/curves": "^2.5.1",
+        "@noble/hashes": "^2.5.1",
+        "@noble/post-quantum": "^0.8.0",
+        "@sqlite.org/sqlite-wasm": "^3.55.0-build1",
+        "buffer": "^6.0.3",
         "copyright-header": "^0.4.6",
         "copyright-regex": "^1.1.6",
         "electron": "^45.5.0",
+        "esbuild": "^0.28.2",
         "eslint": "^10.15.0",
+        "fflate": "^0.8.4",
         "glob": "^14.0.6",
         "hyperdht": "^6.37.0",
+        "playwright": "^1.66.1",
         "ws": "^8.23.4"
     },
     "dependencies": {
@@ -46,6 +56,7 @@
         "node": ">=22.13.0"
     },
     "allowScripts": {
-        "fsevents": false
+        "fsevents": false,
+        "esbuild": false
     }
 }

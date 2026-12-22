@@ -20,8 +20,9 @@ const defaultIceServers = [
 const chunkBytes = 64 * 1024;
 // Envelopes kept per topic while nobody serving it is connected
 const maxQueuedPerTopic = 1000;
-// How often a topic with queued envelopes is sought again
-const refreshMs = 10000;
+// How often a topic with queued envelopes is sought again, at most; the
+// host replaces a seek this old with fresh offers (WebRtc/host.mjs)
+const refreshMs = 5000;
 
 /**
  * Where a topic's owner waits on the trackers. Unlinkable to the DHT topic

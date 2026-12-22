@@ -130,6 +130,8 @@ export async function launchApp(options = {}) {
     if (!options.executable) {
         args.unshift('.');
     }
+    // The page to drive: the app's window, not the hidden WebRTC host
+    const pagePrefix = 'app://hexhoot/modules/Main/';
     if (process.platform === 'linux' && process.env.CI) {
         args.push('--no-sandbox'); // CI containers lack user namespaces
     }
@@ -166,8 +168,7 @@ export async function launchApp(options = {}) {
                 const targets = await (await fetch(
                     `http://127.0.0.1:${port}/json`)).json();
                 return targets.find((target) => target.type === 'page' &&
-                    // Not the hidden WebRTC host window
-                    target.url.startsWith('app://hexhoot/modules/Main/'));
+                    target.url.startsWith(pagePrefix));
             } catch (err) {
                 return undefined;
             }

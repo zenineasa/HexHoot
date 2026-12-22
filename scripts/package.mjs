@@ -26,7 +26,7 @@ export const packageRoot = path.join(root, 'out', 'package');
 
 // Top-level folders and files that build, test or document the app
 const ignoredTopLevel = new Set(['.git', '.github', '.vscode', '.claude',
-    'out', 'test', 'test-results', 'docs', 'scripts', 'packaging',
+    'out', 'test', 'test-results', 'docs', 'scripts', 'packaging', 'web',
     'eslint.config.js', 'makefile', 'package-lock.json', '.clabot',
     '.gitignore']);
 // Native modules ship prebuilt binaries for every platform, Android and

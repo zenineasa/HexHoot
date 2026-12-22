@@ -9,6 +9,8 @@ generated: { by: claude-code/claude-opus-5-5, at: 2026-12-22T12:00:00Z }
 
 **W1 is implemented** (2026-12-22): `modules/WebRtc` (the host, its hidden window and preload) and `modules/Protocol/WebRtcCarrier.js`, off by default. Tested in `test/protocol/webrtc.test.js` (the real host and a real local tracker, with an in-memory `RTCPeerConnection`) and in `test/e2e/chat.e2e.mjs` (two Electron apps, Chromium's WebRTC, 100 messages), on macOS and in the Ubuntu CI container.
 
+**W3 and W4 are implemented** (2026-12-22), not yet deployed. `node scripts/build-web.mjs` writes a static site to `out/web`: the unchanged UI, `web/bridge.mjs` (the page's `window.hexhoot`, and the WebRTC host) and `web/core-worker.mjs` (the unchanged Core in a module worker, bundled by esbuild with the shims in `web/shims`). Crypto follows [ADR-005](/decisions/adr-005-web-build-crypto.md) (Proposed). Tested by `test/web/compat.test.mjs` (the web bundle against Electron's crypto) and `test/e2e/web.e2e.mjs`, which opens the site in Chromium, Firefox and WebKit through Playwright: a web user and a desktop user befriend and chat, the browser closes and comes back signed in to what was sent meanwhile, and two web users chat. W2 is not done: WebRTC is still off in the desktop app, so a web user can reach desktop users only in tests.
+
 # Goal
 
 The same HexHoot in a web browser: the same address, account, handshake, ratchet and messages, talking to desktop users. It is a static site (GitHub Pages is enough), and **the project runs no server**: no relay, no signalling server, no Node.js process anywhere.
@@ -82,12 +84,17 @@ A web page is downloaded again on every visit, so **whoever controls the site ca
 
 | | Desktop | Browser |
 |---|---|---|
-| ECDH/ECDSA P-521, AES-256-GCM, HKDF, SHA-512 | Node `crypto` | WebCrypto |
-| ML-KEM-1024, ML-DSA-87 | Node `crypto` (BoringSSL) | Not in every browser's WebCrypto yet: needs a library or WASM. This needs an exception to [ADR-002](/decisions/adr-002-builtin-crypto-only.md) for the web build and must be in the external review. |
-| scrypt (N=2²⁰) | Node `crypto` | Not in WebCrypto: a library or WASM, and 1 GiB of memory |
-| Storage | `node:sqlite` | sqlite-wasm on OPFS |
-| Staying signed in | OS keychain (`safeStorage`) | A non-extractable WebCrypto key in IndexedDB, which is weaker; asks for the password more often |
+| ECDH/ECDSA P-521, AES-256-GCM, HKDF, SHA-512 | Node `crypto` | @noble, behind a `node:crypto` shim ([ADR-005](/decisions/adr-005-web-build-crypto.md)). WebCrypto is asynchronous and Core's code is not. |
+| ML-KEM-1024, ML-DSA-87 | Node `crypto` (BoringSSL) | `@noble/post-quantum`, byte-compatible with BoringSSL. Must be in the external review. |
+| scrypt (N=2²⁰) | Node `crypto` | `@noble/hashes`, about 3 s and 1 GiB of memory |
+| Storage | `node:sqlite` | sqlite-wasm with its OPFS "SAH pool": synchronous and durable, and needs no cross-origin isolation headers, which GitHub Pages cannot send. One tab at a time; a second tab says so. The keyring file lives in the same pool. |
+| Staying signed in | OS keychain (`safeStorage`) | A non-extractable AES-GCM key in IndexedDB. Script on the page can use it but not read it out; anyone with the browser profile can sign in, as with a keychain that unlocks at login. |
+| Core | `utilityProcess` | A module worker; the WebRTC host stays in the page, because workers have no `RTCPeerConnection` |
 | Receiving | While the app runs | Only while the tab is open |
+
+## Engines
+
+The E2E test runs in all three engines, peers on one computer. Each hides local addresses behind `.local` names by default; tests use a local STUN server (`test/peers/stun.js`), so each also offers its address the way it would with a public STUN server. WebKit offers only `.local` names without one. On a phone, two peers on different mobile networks may still fail to connect without TURN (W5).
 
 # Phases
 

@@ -85,7 +85,14 @@ Installers for HexHoot 2.0 are on the [releases page](https://github.com/zeninea
 
 To run the tests (unit, crypto, protocol, Core, and end-to-end tests that launch several copies of the app and have them talk to each other):
 ```
+npx playwright install chromium firefox webkit
 npm test
+```
+The first line downloads the browsers that the web version's tests use.
+
+To build the web version, a static site in `out/web` ([design](docs/design/web-version.md)):
+```
+node scripts/build-web.mjs
 ```
 
 ## Documentation
