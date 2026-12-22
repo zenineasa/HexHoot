@@ -17,6 +17,7 @@ const setups = [
     {transport: 'lan', label: 'over a faulty LAN',
         env: {HEXHOOT_TEST_FAULTS: FAULTS, HEXHOOT_TEST_RETRY_MS: '1000'}},
     {transport: 'dht,lan', label: 'over the DHT and the LAN at once'},
+    {transport: 'webrtc', label: 'over WebRTC'},
 ];
 
 /**

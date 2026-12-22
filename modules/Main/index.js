@@ -27,12 +27,23 @@ const contentTypes = {
 // Links the renderer may open in the system browser
 const externalLinks = new Set(socialLinks.map(([, url]) => url));
 
+// Tests run every peer on this computer with no STUN server: let WebRTC
+// show 127.0.0.1 instead of a random .local name, which needs mDNS (often
+// missing in CI). Real users keep their local addresses hidden.
+if (!app.isPackaged && process.argv.includes('--interaction-test')) {
+    app.commandLine.appendSwitch('disable-features',
+        'WebRtcHideLocalIpsWithMdns');
+}
+
 protocol.registerSchemesAsPrivileged([{
     scheme: 'app',
     privileges: {standard: true, secure: true, supportFetchAPI: true},
 }]);
 
 let core = null;
+// The hidden window that holds WebRTC connections for Core, if that
+// carrier is on (WebRtc/host.mjs)
+let webRtcHost = null;
 const sealer = createSealer(safeStorage);
 let quitting = false;
 
@@ -81,10 +92,15 @@ function isWebLink(url) {
 function startCore() {
     core = utilityProcess.fork(path.join(__dirname, '..', 'Core', 'main.js'),
         [], {serviceName: 'HexHoot Core'});
-    core.postMessage({type: 'init', config: Object.assign({
+    const config = Object.assign({
         userData: app.getPath('userData'),
         version: app.getVersion(),
-    }, testHooks(app))});
+    }, testHooks(app));
+    // Off by default until it has been tried on real networks
+    // (docs/design/web-version.md, phase W2)
+    const ports = (config.transports || []).includes('webrtc') ?
+        [startWebRtcHost()] : [];
+    core.postMessage({type: 'init', config}, ports);
     // safeStorage only works here; Core asks for it (Core/main.js)
     core.on('message', async function(message) {
         if (!message || message.type !== 'sealer') {
@@ -115,9 +131,64 @@ function startCore() {
         console.error('Core exited with code ' + code + '; restarting');
         startCore();
         // Reloading reconnects the windows; the page says what happened
-        for (const win of BrowserWindow.getAllWindows()) {
+        for (const win of appWindows()) {
             win.loadURL(appOrigin + '/modules/Main/index.html?restarted=1');
         }
+    });
+}
+
+/**
+ * Load (or reload) the hidden WebRTC host window and give it a channel to
+ * Core. It is sandboxed like the app's window, never shown, and sees only
+ * info hashes and ciphertext.
+ * @return {MessagePortMain} Core's end of the channel
+ */
+function startWebRtcHost() {
+    if (!webRtcHost || webRtcHost.isDestroyed()) {
+        webRtcHost = new BrowserWindow({
+            show: false,
+            webPreferences: {
+                preload: path.join(__dirname, '..', 'WebRtc', 'preload.js'),
+                contextIsolation: true,
+                sandbox: true,
+                nodeIntegration: false,
+                // Hidden windows are throttled otherwise
+                backgroundThrottling: false,
+            },
+        });
+        lockDown(webRtcHost.webContents, false);
+    }
+    const {port1, port2} = new MessageChannelMain();
+    const contents = webRtcHost.webContents;
+    contents.once('did-finish-load', () =>
+        contents.postMessage('webrtc:port', null, [port2]));
+    webRtcHost.loadURL(appOrigin + '/modules/WebRtc/host.html');
+    return port1;
+}
+
+/** @return {Array} the app's own windows, without the WebRTC host */
+function appWindows() {
+    return BrowserWindow.getAllWindows().filter((win) => win !== webRtcHost);
+}
+
+/**
+ * Keep a window on the app's own page: no navigation, no new windows, no
+ * webviews
+ * @param {WebContents} contents the window's contents
+ * @param {boolean} openLinks whether web links open in the system browser
+ */
+function lockDown(contents, openLinks) {
+    contents.setWindowOpenHandler(function({url}) {
+        if (openLinks && (externalLinks.has(url) || isWebLink(url))) {
+            shell.openExternal(url);
+        }
+        return {action: 'deny'};
+    });
+    contents.on('will-navigate', function(event) {
+        event.preventDefault();
+    });
+    contents.on('will-attach-webview', function(event) {
+        event.preventDefault();
     });
 }
 
@@ -129,7 +200,7 @@ function connectRendererToCore(event) {
     // Only the app's own top-level page may talk to Core
     const frame = event.senderFrame;
     if (!frame || frame !== event.sender.mainFrame ||
-        !frame.url.startsWith(appOrigin + '/')) {
+        !frame.url.startsWith(appOrigin + '/modules/Main/')) {
         return;
     }
     const {port1, port2} = new MessageChannelMain();
@@ -161,17 +232,13 @@ function createWindow() {
     // windows. Web links open in the system browser: the social links, and
     // http(s) links from messages, which the page opens only after showing
     // the full address and asking (Chain.confirmLink).
-    win.webContents.setWindowOpenHandler(function({url}) {
-        if (externalLinks.has(url) || isWebLink(url)) {
-            shell.openExternal(url);
+    lockDown(win.webContents, true);
+    // The hidden WebRTC host is a window too: quit when the last one the
+    // user sees is closed (except on macOS, as usual)
+    win.on('closed', () => {
+        if (process.platform !== 'darwin' && appWindows().length === 0) {
+            app.quit();
         }
-        return {action: 'deny'};
-    });
-    win.webContents.on('will-navigate', function(event) {
-        event.preventDefault();
-    });
-    win.webContents.on('will-attach-webview', function(event) {
-        event.preventDefault();
     });
 
     win.maximize();
@@ -194,7 +261,7 @@ app.whenReady().then(() => {
     createWindow();
 
     app.on('activate', () => {
-        if (BrowserWindow.getAllWindows().length === 0) {
+        if (appWindows().length === 0) {
             createWindow();
         }
     });

@@ -47,6 +47,10 @@ jobs:
       - run: npm run test:crypto
       - run: npm run test:protocol
       - run: npm run test:core
+      - run: npm run test:web
+      - name: Browsers for the web version's E2E tests
+        # Playwright's Chromium, Firefox and WebKit (test/web/playwright.mjs)
+        run: npx playwright install --with-deps chromium firefox webkit
       - name: Give Linux an OS keyring
         if: runner.os == 'Linux'
         # A Linux desktop (GNOME, KDE) has a secret service that keeps the
@@ -54,7 +58,7 @@ jobs:
         # app would ask for the password after every restart. The weak path
         # has its own tests (test/crypto/keyring.test.js).
         run: sudo apt-get update && sudo apt-get install -y gnome-keyring
-      - name: E2E tests (Electron)
+      - name: E2E tests (Electron and the web version)
         shell: bash
         run: |
           if [ "$RUNNER_OS" == "Linux" ]; then

@@ -41,6 +41,7 @@ These are known and accepted for 2.0. The [findings](docs/assessment/crypto-find
 - **Online presence and IP addresses.** Someone who knows your address can find your computer on the DHT while you are online, and learn its IP address. On the local network, other HexHoot instances can see that you run HexHoot.
 - **Blocking and slowing down delivery.** Anyone who can see or interfere with your traffic can drop it. Someone who sees one of your encrypted envelopes can also make your app redo a handshake (finding T8); this costs about 30 KB of traffic and loses no messages.
 - **Deniability.** The handshake is signed, so a contact could prove to others that you talked to them ([Q12](docs/plan/open-questions.md)).
+- **The web version's code.** A web page is downloaded again on every visit, so whoever controls the site could serve changed code to one person and read their messages. The desktop app is installed once from a signed build. The web version is the less trusted client, it uses JavaScript cryptography instead of Electron's ([ADR-005](docs/decisions/adr-005-web-build-crypto.md)), and anyone who can use your browser profile can open it while you are signed in ([web version](docs/design/web-version.md)).
 - **Using one account on two computers at once.** Signing in elsewhere moves your account rather than copying it ([Q7](docs/plan/open-questions.md)).
 
 ## For reviewers

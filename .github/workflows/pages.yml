@@ -1,0 +1,51 @@
+# Copyright (c) 2026 Zenin Easa Panthakkalakath
+
+# Build the web version (scripts/build-web.mjs) and publish it on GitHub
+# Pages. A version tag (v*) publishes, so the site is always a release; a
+# manual run (the Actions tab) publishes the chosen branch, for a try-out.
+# Needs Settings > Pages > Source: GitHub Actions.
+
+name: Web version
+
+on:
+  push:
+    tags: [ "v*" ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deployment at a time; a newer one waits rather than cancelling
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+      - run: npm ci
+      # The web bundle against Electron's crypto, before publishing it
+      - run: npm run test:web
+      - run: node scripts/build-web.mjs
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: out/web
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
