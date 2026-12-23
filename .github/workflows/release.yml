@@ -23,12 +23,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # macos-latest is Apple silicon; macos-15-intel adds the Intel
+        # macos-15 is Apple silicon; macos-15-intel adds the Intel
         # build (GitHub keeps Intel runners until about August 2027).
         # Linux is built on the oldest supported Ubuntu LTS, so the packages
         # run on distributions at least that old; move it forward when
         # 22.04 leaves standard support (April 2027).
-        os: [macos-latest, macos-15-intel, windows-latest, ubuntu-22.04,
+        os: [macos-15, macos-15-intel, windows-latest, ubuntu-22.04,
           ubuntu-22.04-arm]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
